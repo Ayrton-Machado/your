@@ -32,9 +32,9 @@ window.LIFEOS_CONFIG = {
   /* ── Backend ──────────────────────────────────────────────────────────
    * Supabase → Project Settings → API. A URL é `https://<ref>.supabase.co`.
    */
-  supabaseUrl: 'https://SEU-PROJETO.supabase.co',
+  supabaseUrl: 'https://toxwenoonhofmggknjzr.supabase.co',
   anonKey:
-    'COLE-AQUI-A-CHAVE-PUBLICAVEL-ANON',
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRveHdlbm9vbmhvZm1nZ2tuanpyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3NDAzNjYsImV4cCI6MjExMTMxNjM2Nn0.lJcfaHC_k8DsjWzT072TDzkXH2fshrbitIie4RWWi2M',
 
   /* ── Repositório ──────────────────────────────────────────────────────
    * Alvo da publicação de páginas novas (lifeos/publicar.html). O PAT usado
@@ -42,8 +42,8 @@ window.LIFEOS_CONFIG = {
    * depois do gate mestre. Ver AUTH.md §"Painel admin".
    */
   gh: {
-    owner:  'SEU-USUARIO',
-    repo:   'SEU-REPOSITORIO',
+    owner:  'Ayrton-Machado',
+    repo:   'your',
     branch: 'main',
   },
 
