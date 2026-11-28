@@ -47,7 +47,8 @@ lifeos/
 │   │   ├── icons.css          #   Font Awesome 5 Free (ver README)
 │   │   └── themes/            #   9 temas × 2 escopos (lifeos/ e blog/)
 │   ├── webfonts/              # Só os arquivos FA5 Free
-│   └── images/                # banner, avatar, favicon
+│   ├── images/                # avatar, cruz.svg (banner do hub + fundo das telas), banner.jpg (apresentação), favicon
+│   └── media/                 # fundo.mp4 — vídeo de fundo do hub
 │
 ├── docs/                      # Referência de arquitetura
 └── supabase/

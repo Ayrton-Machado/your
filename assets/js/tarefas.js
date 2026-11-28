@@ -19,6 +19,10 @@
 (function () {
   'use strict';
 
+  /* Fonte dos gráficos (Chart.js desenha em canvas e não herda o CSS):
+     lida do token --mono da página, para acompanhar a fonte de texto. */
+  var FONTE_TEXTO = (getComputedStyle(document.documentElement).getPropertyValue('--mono') || '').trim() || "'DM Sans', sans-serif";
+
   /* ── Config ──────────────────────────────────────────────────── */
   /* URLs derivadas de lifeos-config.js — o único arquivo que um fork edita.
      Ver LIFEOS.md §2 sobre por que a config é a exceção à regra de
@@ -849,7 +853,7 @@
     return {
       backgroundColor: '#242018', borderColor: '#2e2a24', borderWidth: 1,
       titleColor: '#ede8df', bodyColor: '#ede8df',
-      titleFont: { family: "'JetBrains Mono', monospace", size: 11 }, bodyFont: { family: "'JetBrains Mono', monospace", size: 12 }, padding: 10,
+      titleFont: { family: FONTE_TEXTO, size: 11 }, bodyFont: { family: FONTE_TEXTO, size: 12 }, padding: 10,
     };
   }
 
@@ -873,7 +877,7 @@
       options: {
         responsive: true, maintainAspectRatio: false, animation: { duration: 350 }, cutout: '58%',
         plugins: {
-          legend: { position: 'bottom', labels: { color: '#b0a898', font: { family: "'JetBrains Mono', monospace", size: 11 }, padding: 12, boxWidth: 12, usePointStyle: true } },
+          legend: { position: 'bottom', labels: { color: '#b0a898', font: { family: FONTE_TEXTO, size: 11 }, padding: 12, boxWidth: 12, usePointStyle: true } },
           tooltip: Object.assign(baseChartTooltip(), {
             callbacks: {
               label: function (c) {
@@ -913,11 +917,11 @@
         scales: {
           x: {
             grid: { color: 'rgba(255,255,255,0.06)', drawBorder: false },
-            ticks: { color: '#b0a898', font: { family: "'JetBrains Mono', monospace", size: 10 }, precision: 0 },
+            ticks: { color: '#b0a898', font: { family: FONTE_TEXTO, size: 10 }, precision: 0 },
           },
           y: {
             grid: { display: false },
-            ticks: { color: '#b0a898', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+            ticks: { color: '#b0a898', font: { family: FONTE_TEXTO, size: 10 } },
           },
         },
         plugins: {
@@ -1294,7 +1298,7 @@
   }
 
   function init() {
-    if (window.Chart) { Chart.defaults.font.family = "'JetBrains Mono', monospace"; Chart.defaults.color = '#b0a898'; }
+    if (window.Chart) { Chart.defaults.font.family = FONTE_TEXTO; Chart.defaults.color = '#b0a898'; }
     $('gate-form').addEventListener('submit', onSubmit);
     $('logout-btn').addEventListener('click', onLogout);
     $('refresh-btn').addEventListener('click', onRefresh);

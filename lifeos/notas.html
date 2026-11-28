@@ -9,7 +9,7 @@
   <link rel="icon" href="../assets/images/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;0,900;1,400&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/icons.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/easymde@2.18.0/dist/easymde.min.css">
   <style>
@@ -27,8 +27,8 @@
       --red:       #e5616a;
       --gold:      #c9a96e;
       --blue:      #5b8def;
-      --mono: 'JetBrains Mono', monospace;
-      --serif: 'Playfair Display', Georgia, serif;
+      --mono: 'DM Sans', sans-serif;
+      --serif: 'Pirata One', Georgia, serif;
       --border-mid: #2f3540;
       --text-muted: #5d6675;
       --accent-dim: #7a6a56;
@@ -42,6 +42,9 @@
       -webkit-text-size-adjust: 100%;
     }
     [hidden] { display: none !important; }
+    html { font-synthesis: none; }          /* Pirata One: sem itálico/negrito falsos */
+    html { --zoom: 1.1; zoom: var(--zoom); } /* tamanho geral do painel; medidas em vw/vh se dividem por --zoom */
+    body { font-variant-numeric: tabular-nums; } /* DM Sans: números alinhados */
     /* Scroll minimalista em TUDO que rola — a janela e qualquer container
        (modal, lista, tabela). Mesmo padrão que já existia só no kanban, nas
        listas do hub e nos modais; global pra nenhum scroll novo cair no
@@ -251,7 +254,7 @@
 
     .modal { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(6,8,11,0.78); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; }
     .modal.open { opacity: 1; pointer-events: auto; }
-    .modal-panel { width: 100%; max-width: 560px; max-height: 86vh; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border-mid); border-radius: 12px; overflow: hidden; }
+    .modal-panel { width: 100%; max-width: 560px; max-height: calc(86vh / var(--zoom)); display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border-mid); border-radius: 12px; overflow: hidden; }
     .modal-body {
       overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 18px 20px 20px;
       scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.14) transparent;
@@ -489,7 +492,7 @@
       .app { padding: 0 14px calc(56px + env(safe-area-inset-bottom)); }
       .fetched { display: none; }
       .modal { padding: 16px; align-items: center; }
-      .modal-panel, .modal-panel.detail-panel { max-width: 100%; max-height: 86vh; border-radius: 12px; }
+      .modal-panel, .modal-panel.detail-panel { max-width: 100%; max-height: calc(86vh / var(--zoom)); border-radius: 12px; }
     }
 
     /* ═══════════════════════════════════════════════════════════════════
@@ -515,7 +518,7 @@
     body { background: transparent; }
     .ambient-field { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
     .ambient-glyph {
-      position: absolute; font-family: 'Playfair Display', serif; font-style: italic; color: var(--text);
+      position: absolute; font-family: var(--serif); font-style: italic; color: var(--text);
       opacity: 0; animation-name: ambientFade; animation-timing-function: ease-in-out; animation-iteration-count: infinite;
       will-change: opacity, transform;
     }
@@ -541,6 +544,16 @@
     .chip:hover:not(.active) { background: var(--gold-wash); }
     table.notas-table tr:hover td { background: var(--gold-wash); }
     /* ═══ SYSTEM SKIN ▸ END ═══ */
+
+    /* ═══ FUNDO DA IDENTIDADE (nov/2026) ═══
+       A foto de perfil "expandida": o marinho dela (#272348) cobrindo a tela
+       e a cruz vetorial (assets/images/cruz.svg) centralizada e fixa. Vetor,
+       então nítida em qualquer resolução. O hub usa vídeo no lugar disto. */
+    html:root { /* :root vence o `html { background }` do arquivo de tema, que carrega depois */
+      --fundo-id: #272348;
+      background: var(--fundo-id) url(../assets/images/cruz.svg) center / min(62vmin, 620px) no-repeat fixed;
+    }
+    body { background: transparent; }
 
     /* ═══════════════════════════════════════════════════════════════════
        EXPORTAR PDF (#pdf-export-root) — print-to-PDF nativo do navegador,

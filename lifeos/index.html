@@ -9,7 +9,7 @@
   <link rel="icon" href="../assets/images/favicon.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;0,900;1,400;1,700;1,900&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/icons.css">
   <!--
     Apresentação pública do LifeOS (LIFEOS.md §18). Sem gate: é texto
@@ -42,13 +42,16 @@
       --green:     #3fb98c;
       --red:       #e5616a;
       --blue:      #5b8def;
-      --mono:  'JetBrains Mono', monospace;
-      --serif: 'Playfair Display', Georgia, serif;
+      --mono:  'DM Sans', sans-serif;
+      --serif: 'Pirata One', Georgia, serif;
       --prose: 'EB Garamond', Georgia, serif;
       --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
       --side: 250px;   /* coluna do cabeçalho de cada seção */
     }
     [hidden] { display: none !important; }
+    html { font-synthesis: none; }          /* Pirata One: sem itálico/negrito falsos */
+    html { --zoom: 1.1; zoom: var(--zoom); } /* tamanho geral do painel; medidas em vw/vh se dividem por --zoom */
+    body { font-variant-numeric: tabular-nums; } /* DM Sans: números alinhados */
     /* Scroll minimalista em TUDO que rola — a janela e qualquer container
        (modal, lista, tabela). Mesmo padrão que já existia só no kanban, nas
        listas do hub e nos modais; global pra nenhum scroll novo cair no

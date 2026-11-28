@@ -19,6 +19,10 @@
 (function () {
   'use strict';
 
+  /* Fonte dos gráficos (Chart.js desenha em canvas e não herda o CSS):
+     lida do token --mono da página, para acompanhar a fonte de texto. */
+  var FONTE_TEXTO = (getComputedStyle(document.documentElement).getPropertyValue('--mono') || '').trim() || "'DM Sans', sans-serif";
+
   /* ── Config ────────────────────────────────────────────────────
      Vem de `assets/js/lifeos-config.js` (window.LIFEOS_CONFIG), carregado
      por <script> antes deste arquivo. Ele é DADO declarativo, não código
@@ -1137,18 +1141,18 @@
         scales: {
           x: {
             grid: { color: 'rgba(255,255,255,0.06)', drawBorder: false },
-            ticks: { color: '#b0a898', font: { family: "'JetBrains Mono', monospace", size: 10 }, precision: 0 },
+            ticks: { color: '#b0a898', font: { family: FONTE_TEXTO, size: 10 }, precision: 0 },
           },
           y: {
             grid: { display: false },
-            ticks: { color: '#b0a898', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+            ticks: { color: '#b0a898', font: { family: FONTE_TEXTO, size: 10 } },
           },
         },
         plugins: {
           legend: { display: false },
           tooltip: {
             backgroundColor: '#242018', borderColor: '#2e2a24', borderWidth: 1, titleColor: '#ede8df', bodyColor: '#ede8df',
-            titleFont: { family: "'JetBrains Mono', monospace", size: 11 }, bodyFont: { family: "'JetBrains Mono', monospace", size: 12 }, padding: 10,
+            titleFont: { family: FONTE_TEXTO, size: 11 }, bodyFont: { family: FONTE_TEXTO, size: 12 }, padding: 10,
             callbacks: { label: function (c) { return ' ' + c.parsed.x + (c.parsed.x === 1 ? ' ' + unitLabel : ' ' + unitLabel + 's'); } },
           },
         },
@@ -1333,7 +1337,7 @@
             legend: { display: false },
             tooltip: {
               backgroundColor: '#1b1f27', borderColor: '#262b34', borderWidth: 1, titleColor: '#e7e9ee', bodyColor: '#e7e9ee',
-              titleFont: { family: "'JetBrains Mono', monospace", size: 10 }, bodyFont: { family: "'JetBrains Mono', monospace", size: 11 }, padding: 8,
+              titleFont: { family: FONTE_TEXTO, size: 10 }, bodyFont: { family: FONTE_TEXTO, size: 11 }, padding: 8,
               callbacks: {
                 title: function (c) { var l = c[0].label; return l === 'início' ? 'saldo de abertura' : 'dia ' + l; },
                 label: function (c) { return ' saldo: ' + brl.format(c.parsed.y); },
@@ -3501,7 +3505,7 @@
 
   function authAndLoad(pw) {
     SESSION_PW = pw;
-    if (window.Chart) { Chart.defaults.font.family = "'JetBrains Mono', monospace"; }
+    if (window.Chart) { Chart.defaults.font.family = FONTE_TEXTO; }
     var cache = readHubCache();
     var ready = cache
       ? hydrateFromHubCache(cache).then(function () { writeHubCache(); })

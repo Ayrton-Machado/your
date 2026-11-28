@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- EB Garamond entra pelos registros: são prosa, não label — mesmo
        precedente do banner de Citações do hub (LIFEOS.md §3.6). -->
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;0,900;1,400&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../assets/css/icons.css">
   <style>
 
@@ -31,12 +31,15 @@
       --green:     #3fb98c;
       --red:       #e5616a;
       --gold:      #c9a96e;
-      --mono: 'JetBrains Mono', monospace;
-      --serif: 'Playfair Display', Georgia, serif;
+      --mono: 'DM Sans', sans-serif;
+      --serif: 'Pirata One', Georgia, serif;
       --prose: 'EB Garamond', Georgia, serif;
     }
 
     [hidden] { display: none !important; }
+    html { font-synthesis: none; }          /* Pirata One: sem itálico/negrito falsos */
+    html { --zoom: 1.1; zoom: var(--zoom); } /* tamanho geral do painel; medidas em vw/vh se dividem por --zoom */
+    body { font-variant-numeric: tabular-nums; } /* DM Sans: números alinhados */
     /* Scroll minimalista em TUDO que rola — a janela e qualquer container
        (modal, lista, tabela). Mesmo padrão que já existia só no kanban, nas
        listas do hub e nos modais; global pra nenhum scroll novo cair no
@@ -269,7 +272,7 @@
     }
     .modal.open { opacity: 1; pointer-events: auto; }
     .modal-panel {
-      width: 100%; max-width: 560px; max-height: 88vh; display: flex; flex-direction: column;
+      width: 100%; max-width: 560px; max-height: calc(88vh / var(--zoom)); display: flex; flex-direction: column;
       background: var(--surface); border-radius: 12px; overflow: hidden;
     }
     .modal-body {
@@ -366,6 +369,16 @@
     html { background: var(--bg); }
     .gate { background: radial-gradient(ellipse at 50% 28%, #1c1a16 0%, #14120f 72%); }
     /* ═══ SYSTEM SKIN ▸ END ═══ */
+
+    /* ═══ FUNDO DA IDENTIDADE (nov/2026) ═══
+       A foto de perfil "expandida": o marinho dela (#272348) cobrindo a tela
+       e a cruz vetorial (assets/images/cruz.svg) centralizada e fixa. Vetor,
+       então nítida em qualquer resolução. O hub usa vídeo no lugar disto. */
+    html:root { /* :root vence o `html { background }` do arquivo de tema, que carrega depois */
+      --fundo-id: #272348;
+      background: var(--fundo-id) url(../assets/images/cruz.svg) center / min(62vmin, 620px) no-repeat fixed;
+    }
+    body { background: transparent; }
   </style>
   <link rel="stylesheet" id="lifeos-tema" href="../assets/css/themes/lifeos/sepia.css">
   <!-- Config da instância + tema. Precisam vir AQUI, nesta ordem e sem defer:

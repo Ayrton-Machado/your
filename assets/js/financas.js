@@ -89,7 +89,8 @@
      ciclo seguinte, indo para a fatura de M+2. ("fatura de X" = paga/vence em X.)
      Ex.: 20/06 -> fatura jul; 30/06 -> fatura ago; 01/07 -> fatura ago. */
 
-  var MONO = "'JetBrains Mono', monospace";
+  /* Fonte dos gráficos: lida do token --mono, para acompanhar a fonte da página. */
+  var MONO = (getComputedStyle(document.documentElement).getPropertyValue('--mono') || '').trim() || "'DM Sans', sans-serif";
   var TEXT_DIM = '#9aa3b2';
   var GRID_COR = 'rgba(255,255,255,0.06)';
 

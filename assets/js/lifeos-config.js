@@ -54,7 +54,7 @@ window.LIFEOS_CONFIG = {
   identidade: {
     nome:   'LifeOS',
     sub:    'gestão de vida',
-    banner: '../assets/images/banner.jpg',
+    banner: '../assets/images/cruz.svg',
     avatar: '../assets/images/avatar.jpg',
   },
 

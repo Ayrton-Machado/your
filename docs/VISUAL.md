@@ -86,7 +86,26 @@ for quebrar, que seja por um motivo tão explícito quanto esse.
 
 ## Tipografia
 
-### O trio base (sempre via Google Fonts)
+### O painel (`lifeos/`) desta instância — nov/2026
+
+```
+Pirata One  — títulos, masthead, headings de seção   (token --serif)
+DM Sans     — todo o resto: texto, labels, datas      (token --mono, nome histórico)
+EB Garamond — prosa (Citações, Memória)               (token --prose)
+```
+
+O painel trocou Playfair Display + JetBrains Mono por Pirata One + DM Sans.
+Pirata One tem um só peso e nenhum itálico; as regras que pedem `italic` ou
+`900` nos títulos ficaram no CSS, mas `font-synthesis: none` faz o navegador
+ignorá-las em vez de inclinar/engrossar a letra artificialmente. DM Sans é
+proporcional, por isso `tabular-nums` no `body`: valores e datas continuam
+alinhados em coluna. O trio abaixo segue valendo para o **arquivo** (blog).
+
+O painel também é 10% maior que o desenho original (`--zoom: 1.1` no `html`
+de cada página) e tem fundo próprio — vídeo no hub, marinho + cruz nas demais.
+Ver `.claude/CLAUDE.md` §4.5.
+
+### O trio base do arquivo (sempre via Google Fonts)
 ```
 Playfair Display — títulos, masthead, headings de seção
 EB Garamond      — corpo de texto, prosa narrativa
