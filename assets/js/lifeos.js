@@ -82,6 +82,17 @@
      do calendário do hub. */
   var TAR_STATUS = ['Não Iniciado', 'Em Andamento', 'Feito'];
   var TAR_STATUS_COR = { 'Não Iniciado': 'var(--mute)', 'Em Andamento': 'var(--gold)', 'Feito': 'var(--green)' };
+  /* Cor de status de tarefa POR POSIÇÃO (nov/2026), não por nome: o 1º é
+     neutro, o ÚLTIMO é sempre verde (é o concluído — statusConcluido) e os do
+     meio seguem dourado, roxo escuro, azul, laranja. Assim um status novo
+     criado em Tags ("Validação") ganha cor sozinho, e renomear não quebra.
+     Roxo escuro (#7c3aed) não é token: paleta categórica, como a de projeto. */
+  var TAR_STATUS_MEIO = ['var(--gold)', '#7c3aed', 'var(--blue)', '#e58b5b'];
+  function corTarStatus(i, n, primeiro) {
+    if (i === n - 1) return 'var(--green)';
+    if (i <= 0) return primeiro;
+    return TAR_STATUS_MEIO[(i - 1) % TAR_STATUS_MEIO.length];
+  }
 
   /* O status "concluído" é o ÚLTIMO do vocabulário, não a string 'Feito' —
      os valores são editáveis na tela de Tags e renomear quebraria qualquer
@@ -167,6 +178,8 @@
       ? Promise.resolve({ vocabularios: {
           projeto_tag: mockLista(TAGS_PROJETO.concat(['Documentação', 'Desenvolvimento'])),
           tarefa_tipo: mockLista(TIPOS_TAREFA.concat(['Revisão'])),
+          /* "Validação" antes do último (o concluído), como na produção */
+          tarefa_status: mockLista(TAR_STATUS.slice(0, -1).concat(['Validação', TAR_STATUS[TAR_STATUS.length - 1]])),
           nota_tipo:   mockLista(TIPOS_NOTA.concat(['Insight', 'Ideia'])),
         } })
       /* fetch inline, como todas as api* deste arquivo — lifeos.js não tem um
@@ -212,9 +225,8 @@
       /* TAR_STATUS_COR é semântica POR POSIÇÃO (não iniciado → neutro,
          em andamento → dourado, feito → verde), não por nome. Remapear por
          índice faz a cor sobreviver a um rename de status. */
-      var paleta = ['var(--mute)', 'var(--gold)', 'var(--green)'];
       var novo = {};
-      TAR_STATUS.forEach(function (st, i) { novo[st] = paleta[i] || 'var(--dim)'; });
+      TAR_STATUS.forEach(function (st, i) { novo[st] = corTarStatus(i, TAR_STATUS.length, 'var(--mute)'); });
       TAR_STATUS_COR = novo;
 
       /* O filtro padrão da lista de projetos aponta para um status por
@@ -637,7 +649,7 @@
   }
 
   var MOCK_PROJETOS = null, MOCK_TAREFAS_ALL = null;
-  var MOCK_STATUS_TAREFA = ['Não Iniciado', 'Em Andamento', 'Feito'];
+  var MOCK_STATUS_TAREFA = ['Não Iniciado', 'Em Andamento', 'Validação', 'Feito'];
   /* Descrições de exemplo (markdown) pros mocks — sem isso, o dev local
      nunca exercita o preview markdown nem o campo Descrição do detail-modal.
      `null` entra na rotação de propósito (testa o caso "sem descrição"). */
@@ -2417,9 +2429,12 @@
   function renderTarStatusCounts() {
     var elNao = $('tar-count-nao-iniciado'), elAnd = $('tar-count-em-andamento'), elFeito = $('tar-count-feito');
     if (!elNao || !elAnd || !elFeito) return;
-    elNao.textContent = TAREFAS_ALL.filter(function (t) { return t.status === 'Não Iniciado'; }).length;
-    elAnd.textContent = TAREFAS_ALL.filter(function (t) { return t.status === 'Em Andamento'; }).length;
-    elFeito.textContent = TAREFAS_ALL.filter(function (t) { return t.status === statusConcluido(TAR_STATUS); }).length;
+    /* Por posição: 1º = não iniciadas, último = feitas, o MEIO soma em
+       "em andamento" (inclui Validação) — antes os nomes eram fixos. */
+    var primeiro = TAR_STATUS[0], concl = statusConcluido(TAR_STATUS);
+    elNao.textContent = TAREFAS_ALL.filter(function (t) { return t.status === primeiro; }).length;
+    elAnd.textContent = TAREFAS_ALL.filter(function (t) { return t.status !== primeiro && t.status !== concl; }).length;
+    elFeito.textContent = TAREFAS_ALL.filter(function (t) { return t.status === concl; }).length;
   }
 
   function renderProjetoSelect() {
@@ -2440,6 +2455,7 @@
     var board = $('tar-mini-board');
     if (!board) return;
     board.innerHTML = '';
+    board.style.setProperty('--cols', TAR_STATUS.length); /* uma coluna por status, quantos houver */
     renderViewBadgesTarefas();
     var viewTarefas = activeViewTarefas();
     var rows = TAREFAS_ALL.filter(function (t) {
@@ -2449,6 +2465,7 @@
     });
     TAR_STATUS.forEach(function (status) {
       var col = document.createElement('div'); col.className = 'tar-mini-col'; col.setAttribute('data-status', status);
+      col.style.setProperty('--st', corTarStatus(TAR_STATUS.indexOf(status), TAR_STATUS.length, 'var(--dim)')); /* cor por posição */
       var head = document.createElement('div'); head.className = 'tar-mini-col-head';
       var title = document.createElement('span'); title.className = 'tar-mini-col-title'; title.textContent = status;
       var rowsForStatus = rows.filter(function (t) { return t.status === status; });
@@ -2953,13 +2970,17 @@
     var porStatus = {};
     TAR_STATUS.forEach(function (s) { porStatus[s] = 0; });
     tarefas.forEach(function (t) { if (porStatus[t.status] !== undefined) porStatus[t.status]++; });
-    var feitas = porStatus['Feito'] || 0;
+    var stPrim = TAR_STATUS[0], stConcl = statusConcluido(TAR_STATUS);
+    var feitas = porStatus[stConcl] || 0;
     var pct = total ? Math.round((feitas / total) * 100) : 0;
     $('pdet-progress-label').textContent = total ? (feitas + '/' + total + ' tarefas') : 'sem tarefas';
     $('pdet-progress-pct').textContent = total ? (pct + '%') : '';
     $('pdet-progress-fill').style.width = pct + '%';
-    $('pdet-stat-nao-iniciado').textContent = porStatus['Não Iniciado'] || 0;
-    $('pdet-stat-em-andamento').textContent = porStatus['Em Andamento'] || 0;
+    /* Por posição: o MEIO (Em Andamento + Validação + …) soma em "em andamento". */
+    var stMeio = 0;
+    TAR_STATUS.forEach(function (s) { if (s !== stPrim && s !== stConcl) stMeio += porStatus[s] || 0; });
+    $('pdet-stat-nao-iniciado').textContent = porStatus[stPrim] || 0;
+    $('pdet-stat-em-andamento').textContent = stMeio;
     $('pdet-stat-feito').textContent = feitas;
 
     renderProjetoDetailFilter();

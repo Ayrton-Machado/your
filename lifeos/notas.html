@@ -416,6 +416,19 @@
     .editor-preview code, .editor-preview-side code, .editor-preview pre, .editor-preview-side pre { background: rgba(0,0,0,0.28); }
     .editor-preview table th, .editor-preview table td, .editor-preview-side table th, .editor-preview-side table td { border: 1px solid var(--border); }
     .CodeMirror-fullscreen, .editor-preview-side { z-index: 1200; }
+    /* Cursor desalinhado (nov/2026): o CodeMirror mede posições na tela, e o
+       --zoom de 110% do painel fazia o cursor e a seleção se afastarem da
+       letra ao longo da linha (pior na tela cheia). O editor anula o zoom
+       (1/--zoom) e aumenta a fonte na mesma proporção — mesmo tamanho visual,
+       medidas certas. A barra volta ao zoom (cliques não dependem de medida). */
+    .EasyMDEContainer { zoom: calc(1 / var(--zoom)); }
+    .EasyMDEContainer .CodeMirror,
+    .EasyMDEContainer .editor-preview, .EasyMDEContainer .editor-preview-side { font-size: calc(13px * var(--zoom)); }
+    .EasyMDEContainer .editor-toolbar { zoom: var(--zoom); }
+    /* Tela cheia: a biblioteca pinta a barra de branco (com degradês brancos
+       nas bordas) — ícones quase invisíveis no painel escuro. */
+    .editor-toolbar.fullscreen { background: var(--surface-2) !important; border-bottom: 1px solid var(--border); }
+    .editor-toolbar.fullscreen::before, .editor-toolbar.fullscreen::after { display: none; }
 
     /* Tipo e Projeto em linhas separadas (.detail-meta-row), não mais um
        único flex-wrap misturando os dois — mesma reestruturação de
@@ -472,7 +485,13 @@
     /* Padding-top maior que antes (era 8px) — sem o botão "← Notas" próprio
        (removido, ver #topbar-back-link) pra dar respiro entre o topbar e o
        nome da nota. */
-    #nota-leitura-view { max-width: 720px; margin: 0 auto; padding: 32px 0 60px; }
+    /* Painel sólido (nov/2026): com o fundo da identidade (marinho + cruz), o
+       texto ficava direto sobre a cruz e a leitura ficava ruim. */
+    #nota-leitura-view {
+      max-width: 760px; margin: 24px auto 40px; padding: 32px 36px 44px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    }
+    @media (max-width: 560px) { #nota-leitura-view { padding: 22px 18px 30px; margin-top: 14px; } }
     .leitura-header { margin-bottom: 32px; }
     .leitura-name { font-family: var(--serif); font-style: italic; font-weight: 900; font-size: clamp(28px, 5vw, 40px); line-height: 1.15; color: var(--text); letter-spacing: -0.01em; margin-bottom: 16px; }
     .leitura-meta { display: flex; flex-direction: column; gap: 8px; }

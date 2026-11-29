@@ -1736,6 +1736,17 @@ senão o modelo veria uma lista diferente da que a validação aceita.
 > RPCs (`0002_vocabularios.sql`), o mapa `DOMINIOS` em `lifeos-vocabularios`,
 > a Edge Function do domínio, e o JS que consome a lista.
 
+**Status de tarefa: cor e contagem pela POSIÇÃO (nov/2026).** Colunas do
+kanban (`tarefas.html` e mini-kanban do hub), selo da lista, gráfico e grafo
+pintam o status pela posição na lista, não pelo nome: 1º neutro, **último
+verde** (é o concluído — `statusConcluido`), os do meio dourado, **roxo escuro**
+(`#7c3aed`), azul, laranja. A cor vai para a variável `--st` da coluna/selo
+(`corStatusCss` em `tarefas.js`, `corTarStatus` no hub). Os cartões de contagem
+ficam em três: 1º = não iniciadas, último = feitas, e **todo o meio** soma em
+"em andamento". O mini-kanban do hub tem uma coluna por status (`--cols`).
+Um status novo deve ficar **antes** do concluído: a tela de Tags não
+reordena, então a posição é ajustada direto no banco (`ordem`).
+
 **Seletores dos modais refeitos quando o vocabulário chega (nov/2026).**
 Os chips de escolha dos modais são montados no `init()`, com o vocabulário
 embutido, antes de `carregarVocab` responder. Até nov/2026 eles nunca eram

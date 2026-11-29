@@ -140,6 +140,15 @@ outros módulos — cópia própria de gate/boot/cache/`confirmDelete`/
   reusando `.pdet-close`) em vez do botão-texto que ficava num rodapé fora
   do scroll (4ª rodada — esse rodapé existiu só uma rodada e foi removido
   de novo por não fazer mais sentido sem os outros três botões).
+- **Leitura e editor com o fundo da identidade (nov/2026).** A leitura
+  (`#nota-leitura-view`) fica sobre um painel sólido (`--surface`, borda e
+  raio): sem ele, o texto ficava direto sobre o marinho com a cruz. O editor
+  (EasyMDE/CodeMirror) **anula o `--zoom`** do painel (`zoom: calc(1 /
+  var(--zoom))`) e aumenta a fonte na mesma proporção: o CodeMirror mede
+  posições na tela, e com o zoom de 110% o cursor e a seleção se afastavam
+  da letra ao longo da linha (~70px no fim de uma linha longa, em tela
+  cheia). A barra da tela cheia, que a biblioteca pinta de branco, usa
+  `--surface-2`.
 - **Tela cheia de leitura** (`#nota-leitura-view`, 3ª rodada, set/2026 —
   pedido explícito do autor: "uma tela para leitura, além do modal"). NÃO é
   um arquivo novo — é um **modo de view** dentro da própria `notas.html`,

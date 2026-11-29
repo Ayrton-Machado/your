@@ -246,8 +246,8 @@
     .td-tar-tipo { display: flex; flex-wrap: wrap; gap: 4px; }
     .td-tar-status { white-space: nowrap; }
     .td-tar-status-badge { font-size: 9px; letter-spacing: 0.06em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; border: 1px solid var(--border); color: var(--dim); }
-    .td-tar-status-badge[data-status="Em Andamento"] { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
-    .td-tar-status-badge[data-status="Feito"] { color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, transparent); }
+    /* Cor do selo pela POSIÇÃO do status (--st, ver corStatusCss em tarefas.js). */
+    .td-tar-status-badge { color: var(--st, var(--dim)); border-color: color-mix(in srgb, var(--st, var(--dim)) 40%, transparent); }
     .td-tar-data { color: var(--dim); white-space: nowrap; text-align: right; }
     .td-tar-data.is-overdue { color: var(--red); }
     .tar-table-empty { text-align: center; color: var(--mute); font-size: 11px; letter-spacing: 0.1em; padding: 20px 0; }
@@ -270,21 +270,18 @@
     /* Alvo de drop (arrastar um card pra essa coluna) — outline (não border)
        pra não empurrar o layout durante o drag. */
     .kanban-col.is-drop-target { outline: 2px dashed var(--gold); outline-offset: -2px; }
-    .kanban-col[data-status="Não Iniciado"] { background: rgba(107, 100, 86, 0.20); }
-    .kanban-col[data-status="Em Andamento"] { background: color-mix(in srgb, var(--gold) 18%, transparent); }
-    .kanban-col[data-status="Feito"] { background: color-mix(in srgb, var(--green) 16%, transparent); }
+    /* Fundo, título e contagem da coluna na cor do status pela POSIÇÃO (--st,
+       ver corStatusCss em tarefas.js) — antes eram regras pelo nome, e um
+       status novo de Tags ("Validação") nascia sem cor. */
+    .kanban-col { background: color-mix(in srgb, var(--st, var(--dim)) 16%, transparent); }
     .kanban-col-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 14px 10px; border-bottom: 1px solid rgba(255,255,255,0.08); flex-shrink: 0; }
     .kanban-col-title { font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; color: var(--dim); }
     /* Título da coluna tingido na cor do status (mesmo mapeamento do badge de
        contagem abaixo) — sobre o fundo colorido translúcido de cada coluna, o
        --dim uniforme antigo ficava com contraste baixo demais pra ler rápido. */
-    .kanban-col[data-status="Não Iniciado"] .kanban-col-title { color: var(--dim); }
-    .kanban-col[data-status="Em Andamento"] .kanban-col-title { color: var(--gold); }
-    .kanban-col[data-status="Feito"] .kanban-col-title { color: var(--green); }
+    .kanban-col .kanban-col-title { color: var(--st, var(--dim)); }
     .kanban-col-count { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); background: rgba(0,0,0,0.30); border-radius: 999px; padding: 2px 9px; }
-    .kanban-col[data-status="Não Iniciado"] .kanban-col-count { color: var(--dim); }
-    .kanban-col[data-status="Em Andamento"] .kanban-col-count { color: var(--gold); }
-    .kanban-col[data-status="Feito"] .kanban-col-count { color: var(--green); }
+    .kanban-col .kanban-col-count { color: var(--st, var(--dim)); }
     /* Scroll vertical interno discreto — barra fina e sutil, não o
        scrollbar padrão do navegador (grosso, chapado). Mesmo tratamento de
        .tar-mini-list no mini-kanban do hub (lifeos.html). */
@@ -813,7 +810,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-<script src="../assets/js/tarefas.js?v=20261128g"></script>
+<script src="../assets/js/tarefas.js?v=20261129"></script>
 <script src="../assets/js/back-to-top.js?v=20260617"></script>
 
 <script>

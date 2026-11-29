@@ -43,6 +43,26 @@
   /* Mesmo mapeamento de cor do mini-kanban do hub (TAR_STATUS_COR em
      lifeos.js), só que em hex literal — Chart.js não lê var(--x). */
   var STATUS_COR = { 'Não Iniciado': '#6b6456', 'Em Andamento': '#c4913a', 'Feito': '#3fb98c' };
+  /* Cor de status de tarefa POR POSIÇÃO (nov/2026), não por nome: o 1º é
+     neutro, o ÚLTIMO é sempre verde (é o concluído — statusConcluido) e os do
+     meio seguem dourado, roxo escuro, azul, laranja. Assim um status novo
+     criado em Tags ("Validação") ganha cor sozinho, e renomear não quebra.
+     Roxo escuro (#7c3aed) não é token: paleta categórica, como a de projeto. */
+  var STATUS_MEIO_HEX = ['#c4913a', '#7c3aed', '#5b8def', '#e58b5b'];   /* canvas (Chart.js, grafo) */
+  var STATUS_MEIO_CSS = ['var(--gold)', '#7c3aed', 'var(--blue)', '#e58b5b'];
+  function corStatusHex(i, n) {
+    if (i === n - 1) return '#3fb98c';
+    if (i <= 0) return '#6b6456';
+    return STATUS_MEIO_HEX[(i - 1) % STATUS_MEIO_HEX.length];
+  }
+  /* Cor de DOM (coluna, título, contagem, selo) — vai para a variável --st. */
+  function corStatusCss(status) {
+    var i = STATUS_TAREFA.indexOf(status), n = STATUS_TAREFA.length;
+    if (i < 0) return 'var(--dim)';
+    if (i === n - 1) return 'var(--green)';
+    if (i === 0) return 'var(--dim)';
+    return STATUS_MEIO_CSS[(i - 1) % STATUS_MEIO_CSS.length];
+  }
 
   /* O status "concluído" é o ÚLTIMO do vocabulário, não a string 'Feito' —
      os valores são editáveis na tela de Tags e renomear quebraria qualquer
@@ -65,7 +85,12 @@
      mesmo caminho da produção (seletores refeitos quando o vocabulário
      chega) — se "Insight"/"Ideia" aparecem no modal, o caminho funciona. */
     var req = IS_LOCAL_DEV
-      ? Promise.resolve({ vocabularios: { tarefa_tipo: TIPOS_TAREFA.concat(['Revisão']).filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (x) { return { valor: x }; }) } })
+      ? Promise.resolve({ vocabularios: {
+          tarefa_tipo: TIPOS_TAREFA.concat(['Revisão']).filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (x) { return { valor: x }; }),
+          /* "Validação" antes do último (o concluído), como na produção */
+          tarefa_status: STATUS_TAREFA.slice(0, -1).concat(['Validação', STATUS_TAREFA[STATUS_TAREFA.length - 1]])
+            .filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (x) { return { valor: x }; }),
+        } })
       : callFn(VOCAB_FN, { token: pw });
     return req.then(function (d) {
       var v = (d && d.vocabularios) || {};
@@ -74,10 +99,9 @@
       if (st.length) {
         STATUS_TAREFA = st;
         /* A cor do status é semântica POR POSIÇÃO, não por nome — remapear
-           por índice faz a cor sobreviver a um rename. */
-        var paleta = ['#6b6456', '#c4913a', '#3fb98c'];
+           por índice faz a cor sobreviver a um rename (ver corStatusHex). */
         var novo = {};
-        st.forEach(function (x, i) { novo[x] = paleta[i] || '#8a8172'; });
+        st.forEach(function (x, i) { novo[x] = corStatusHex(i, st.length); });
         STATUS_COR = novo;
       }
       var tt = lista('tarefa_tipo');
@@ -708,6 +732,7 @@
         });
       }
       var col = document.createElement('div'); col.className = 'kanban-col'; col.setAttribute('data-status', status);
+      col.style.setProperty('--st', corStatusCss(status)); /* cor por posição — ver corStatusCss */
       var head = document.createElement('div'); head.className = 'kanban-col-head';
       var title = document.createElement('span'); title.className = 'kanban-col-title'; title.textContent = status;
       var count = document.createElement('span'); count.className = 'kanban-col-count'; count.textContent = rows.length;
@@ -795,9 +820,13 @@
   /* ── Estatísticas do projeto ativo (contagem por status + progresso +
      atrasadas) — sobre TODAS as tarefas do projeto, ignora busca/filtro. ── */
   function renderStats() {
-    var nao = TAREFAS.filter(function (t) { return t.status === 'Não Iniciado'; }).length;
-    var and = TAREFAS.filter(function (t) { return t.status === 'Em Andamento'; }).length;
-    var feito = TAREFAS.filter(function (t) { return t.status === statusConcluido(STATUS_TAREFA); }).length;
+    /* Por posição: 1º = não iniciadas, último = feitas, todo o MEIO soma em
+       "em andamento" (Em Andamento + Validação + o que vier) — antes os
+       nomes eram fixos e uma tarefa em Validação não entrava em contagem. */
+    var primeiro = STATUS_TAREFA[0], concl = statusConcluido(STATUS_TAREFA);
+    var nao = TAREFAS.filter(function (t) { return t.status === primeiro; }).length;
+    var feito = TAREFAS.filter(function (t) { return t.status === concl; }).length;
+    var and = TAREFAS.filter(function (t) { return t.status !== primeiro && t.status !== concl; }).length;
     var total = TAREFAS.length;
     var pct = total ? Math.round((feito / total) * 100) : 0;
     var hoje = todayISO();
@@ -1075,6 +1104,7 @@
       td2.appendChild(tipoWrap);
       var td3 = document.createElement('td'); td3.className = 'td-tar-status';
       var badge = document.createElement('span'); badge.className = 'td-tar-status-badge'; badge.setAttribute('data-status', t.status); badge.textContent = t.status;
+      badge.style.setProperty('--st', corStatusCss(t.status));
       td3.appendChild(badge);
       var overdue = t.status !== statusConcluido(STATUS_TAREFA) && t.data_entrega && t.data_entrega < hoje;
       var td4 = document.createElement('td'); td4.className = 'td-tar-data' + (overdue ? ' is-overdue' : ''); td4.textContent = fmtDate(t.data_entrega);

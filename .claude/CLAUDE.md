@@ -143,6 +143,7 @@ Todas aconteceram em produção.
 - **Uma busca nova dentro do `Promise.all` do boot do hub** derruba o hub inteiro se a function não existir numa instalação antiga. Dado opcional leva `.catch` com valor vazio
 - **Mudar o formato do cache do hub sem subir `HUB_CACHE_V`** — o boot hidrata o formato velho e o dado novo nunca aparece até um ↻
 - **Deploy de Edge Function com o repo atrasado** já regrediu produção. Antes de deployar, confira que o arquivo versionado tem tudo que roda hoje
+- **Biblioteca que mede posição na tela sob o `--zoom` do painel** (canvas da vis-network no grafo, CodeMirror no editor de notas) erra as contas na proporção do zoom: clique fora do nó, cursor ~10% adiante da letra. O contêiner dela anula o zoom (`zoom: calc(1 / var(--zoom))`) e, se for texto, a fonte sobe na mesma proporção (`calc(13px * var(--zoom))`)
 - **`data-capa` no `<html>`** é o marcador que `blog.js` usa para redirecionar a capa; no hub vira loop. A preferência de capa do hub é `data-hub-capa`
 
 ---

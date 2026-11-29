@@ -388,15 +388,14 @@
 
     /* Kanban agora é sempre largura cheia — 3 colunas cabem sem apertar,
        só empilha em telas realmente estreitas (mobile). */
-    .tar-mini-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .tar-mini-board { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 10px; } /* --cols = nº de status */
     @media (max-width: 560px) { .tar-mini-board { grid-template-columns: 1fr; } }
     /* Fundo por status — cinza/amarelo/verde, mesmo mapeamento de cor de
        TAR_STATUS_COR (JS). rgba hardcoded pra bater com --mute/--gold/
        --green da paleta sépia (mesmo padrão já usado em .tag-*). */
     .tar-mini-col { min-width: 0; border-radius: 8px; padding: 10px 8px 8px; outline: 2px dashed transparent; outline-offset: -2px; transition: outline-color 0.1s; }
-    .tar-mini-col[data-status="Não Iniciado"] { background: rgba(107, 100, 86, 0.20); }
-    .tar-mini-col[data-status="Em Andamento"] { background: color-mix(in srgb, var(--gold) 18%, transparent); }
-    .tar-mini-col[data-status="Feito"] { background: color-mix(in srgb, var(--green) 16%, transparent); }
+    /* Cor da coluna pela POSIÇÃO do status (--st, ver corTarStatus em lifeos.js). */
+    .tar-mini-col { background: color-mix(in srgb, var(--st, var(--dim)) 16%, transparent); }
     /* Alvo de drop (arrastar um card pra essa coluna) — só desktop (ver
        IS_DESKTOP em lifeos.js, que só marca os cards como draggable lá). */
     .tar-mini-col.is-drop-target { outline-color: var(--gold); }
@@ -405,9 +404,7 @@
     /* Título tingido na cor do status (mesmo mapeamento do badge de contagem
        logo abaixo) — sobre o fundo colorido translúcido da coluna, --mute
        uniforme ficava com contraste baixo demais pra ler rápido. */
-    .tar-mini-col[data-status="Não Iniciado"] .tar-mini-col-title { color: var(--dim); }
-    .tar-mini-col[data-status="Em Andamento"] .tar-mini-col-title { color: var(--gold); }
-    .tar-mini-col[data-status="Feito"] .tar-mini-col-title { color: var(--green); }
+    .tar-mini-col .tar-mini-col-title { color: var(--st, var(--dim)); }
     /* Mesmo tratamento de número "pra ler de longe" dos outros cards
        (tabular-nums + peso 700, ver .bento-big-val/.tar-stat-count) — o
        badge de contagem era pequeno e apagado (9px, --mute) demais sobre
@@ -416,9 +413,7 @@
       font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text);
       background: rgba(0, 0, 0, 0.30); border-radius: 999px; padding: 2px 9px; flex-shrink: 0;
     }
-    .tar-mini-col[data-status="Não Iniciado"] .tar-mini-col-count { color: var(--dim); }
-    .tar-mini-col[data-status="Em Andamento"] .tar-mini-col-count { color: var(--gold); }
-    .tar-mini-col[data-status="Feito"] .tar-mini-col-count { color: var(--green); }
+    .tar-mini-col .tar-mini-col-count { color: var(--st, var(--dim)); }
     /* Scroll vertical interno discreto — barra fina e sutil, não o
        scrollbar padrão do navegador (grosso, chapado). */
     .tar-mini-list {
@@ -2133,7 +2128,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-<script src="../assets/js/lifeos.js?v=20261128f"></script>
+<script src="../assets/js/lifeos.js?v=20261129"></script>
 <script src="../assets/js/back-to-top.js?v=20260617"></script>
 
 <script>
