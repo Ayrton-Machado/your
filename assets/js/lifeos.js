@@ -37,6 +37,12 @@
 
   var FN_BASE = CFG.supabaseUrl + '/functions/v1/';
   var MOVS_FN = FN_BASE + 'lifeos-movimentacoes';
+
+  /* Módulo Finanças ligado? (LIFEOS_CONFIG.modulos.financas — ausente = sim.)
+     Desligado: apiFinQuery responde vazio sem ir à rede, e init() esconde a
+     seção, o atalho e o item Automação. O resto do hub (calendário, modal
+     do dia, cache) segue igual, só que com listas vazias. */
+  var FINANCAS_ON = !(CFG.modulos && CFG.modulos.financas === false);
   var EVENTOS_FN = FN_BASE + 'lifeos-eventos';
   var PROJETOS_FN = FN_BASE + 'lifeos-projetos';
   var TAREFAS_FN = FN_BASE + 'lifeos-tarefas';
@@ -88,6 +94,45 @@
   var STATUS_PROJETO = ['Não Iniciado', 'Em Progresso', 'Feito', 'Pausado'];
   var TAGS_PROJETO = ['Pessoal', 'Profissional', 'Acadêmico', 'Configuração'];
   var PROJETO_STATUS_COR = { 'Não Iniciado': 'var(--mute)', 'Em Progresso': 'var(--gold)', 'Feito': 'var(--green)', 'Pausado': 'var(--blue)' };
+  /* Cor de projeto (nov/2026) — paleta fixa; o banco guarda o slug, o CSS
+     ([data-cor] → --proj, bloco "COR DE PROJETO" em lifeos.html) guarda a
+     cor. Mesma lista em CORES_VALIDAS da Edge Function lifeos-projetos, em
+     tarefas.js/notas.js e no MCP (cópia, LIFEOS.md §2). A cor é DETALHE de
+     identidade: o status continua com fundo de coluna, pill e selo. */
+  var PROJETO_CORES = [
+    { slug: 'verde', nome: 'Verde' }, { slug: 'amarelo', nome: 'Amarelo' }, { slug: 'vermelho', nome: 'Vermelho' },
+    { slug: 'branco', nome: 'Branco' }, { slug: 'rosa', nome: 'Rosa' }, { slug: 'laranja', nome: 'Laranja' },
+    { slug: 'roxo', nome: 'Roxo' }, { slug: 'ciano', nome: 'Ciano' }, { slug: 'azul', nome: 'Azul Bic' },
+    { slug: 'marrom', nome: 'Marrom' },
+  ];
+  var MAX_PROJETO_DESCRICAO = 300; /* = MAX_DESCRICAO da Edge Function */
+  /* Marca o elemento com a cor do projeto (ou tira, se não tiver). */
+  function aplicarCorProjeto(el, p) {
+    if (p && p.cor) el.setAttribute('data-cor', p.cor); else el.removeAttribute('data-cor');
+  }
+/* Ícone de projeto (nov/2026): lifeos_projetos.icone guarda o nome de um
+     glifo do Font Awesome já registrado em assets/css/icons.css ("book",
+     "terminal"…). Não há campo na tela — quem preenche é o Claude, direto no
+     banco (LIFEOS.md, "Ícones de projeto"). Ícone vence o emoji; o emoji
+     segue como reserva onde <i> não cabe (<select>, rótulos de gráfico). */
+  var ICONE_RE = /^[a-z0-9-]+$/;
+  function iconeProjetoEl(p) {
+    if (!p || !p.icone || !ICONE_RE.test(p.icone)) return null;
+    var i = document.createElement('i'); i.className = 'fad fa-' + p.icone + ' proj-ico'; i.setAttribute('aria-hidden', 'true');
+    return i;
+  }
+  /* Rótulo "ícone/emoji + nome" num elemento (chips, cards, tags). */
+  function preencherRotuloProjeto(el, p) {
+    el.textContent = '';
+    if (!p) { el.textContent = '?'; return; }
+    var ic = iconeProjetoEl(p);
+    if (ic) el.appendChild(ic); else if (p.emoji) el.appendChild(document.createTextNode(p.emoji + ' '));
+    el.appendChild(document.createTextNode(p.name));
+  }
+  /* Accent do banner dos modais: a cor do projeto; sem cor, a do status. */
+  function accentProjeto(cor, status) {
+    return cor ? 'var(--cor-' + cor + ')' : (PROJETO_STATUS_COR[status] || 'var(--gold)');
+  }
   /* Vocabulário de MANIFESTAÇÃO (migrado do Notion, ver notion-manifestacoes-
      migrate) — status é o mesmo texto de TAR_STATUS (3 valores, sem
      "Pausado"), tags é vocabulário próprio, nada a ver com TAGS_PROJETO. */
@@ -321,6 +366,7 @@
      LIFEOS.md, decisão explícita do autor de centralizar a gestão aqui). */
   var EDIT_PROJETO_ID = null;       /* null = #projeto-modal em modo "criar" */
   var PROJETO_TAGS_SEL = [];        /* estado do chip-picker multi-select de tags */
+  var PROJETO_COR_SEL = null;       /* slug da paleta escolhido no #projeto-modal, null = sem cor */
 
   /* ── Helpers ─────────────────────────────────────────────────── */
   function $(id) { return document.getElementById(id); }
@@ -442,8 +488,9 @@
     var host = $('tarefa-projeto-picker'); host.innerHTML = '';
     PROJETOS.filter(function (p) { return p.status === 'Em Progresso' || p.id === currentProjetoId; }).forEach(function (p) {
       var btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'chip-opt'; btn.setAttribute('data-value', p.id);
-      btn.textContent = (p.emoji ? p.emoji + ' ' : '') + p.name;
+      btn.type = 'button'; btn.className = 'chip-opt proj-cor-marca'; btn.setAttribute('data-value', p.id);
+      preencherRotuloProjeto(btn, p);
+      aplicarCorProjeto(btn, p);
       host.appendChild(btn);
     });
   }
@@ -578,8 +625,9 @@
   ];
   function seedMockTarefas() {
     MOCK_PROJETOS = [
-      { id: 'mock-proj-1', name: 'LifeOS', emoji: '📚', status: 'Em Progresso', tags: ['Pessoal'] },
-      { id: 'mock-proj-2', name: 'Faculdade', emoji: null, status: 'Em Progresso', tags: ['Acadêmico'] },
+      { id: 'mock-proj-1', name: 'LifeOS', emoji: '📚', icone: 'terminal', status: 'Em Progresso', tags: ['Pessoal'], cor: 'roxo',
+        descricao: 'Painel pessoal auto-hospedado: tarefas, notas, finanças e calendário num lugar só, com uma IA lendo tudo pelo MCP.' },
+      { id: 'mock-proj-2', name: 'Faculdade', emoji: null, icone: 'book', status: 'Em Progresso', tags: ['Acadêmico'], cor: 'ciano', descricao: null },
     ];
     var rnd = seededRandom(seedFromString('lifeos-tarefas-seed'));
     var names = ['Ajustar layout', 'Corrigir bug', 'Escrever documentação', 'Revisar PR', 'Planejar sprint'];
@@ -612,8 +660,8 @@
     /* Projetos só de notas (entram depois do laço, então ficam sem tarefa) —
        exercitam a barra de quantidade de notas da tabela de Projetos. */
     MOCK_PROJETOS.push(
-      { id: 'mock-proj-3', name: 'Leituras', emoji: '📖', status: 'Em Progresso', tags: ['Pessoal'] },
-      { id: 'mock-proj-4', name: 'Lembranças', emoji: null, status: 'Em Progresso', tags: ['Pessoal'] }
+      { id: 'mock-proj-3', name: 'Leituras', emoji: '📖', icone: 'book-open', status: 'Em Progresso', tags: ['Pessoal'] },
+      { id: 'mock-proj-4', name: 'Lembranças', emoji: null, icone: 'history', status: 'Em Progresso', tags: ['Pessoal'] }
     );
   }
   function mockProjetosQuery() { if (!MOCK_PROJETOS) seedMockTarefas(); return { ok: true, projetos: MOCK_PROJETOS.slice() }; }
@@ -771,6 +819,7 @@
      pra esta function só porque precisava de 2 meses do MESMO módulo.
      financas.js nunca manda ymPrev, contrato dele fica idêntico. */
   function apiFinQuery(pw, ym, ymPrev) {
+    if (!FINANCAS_ON) return Promise.resolve({ ok: true, movimentacoes: [], saldo_abertura: 0, movimentacoes_prev: [] });
     if (IS_LOCAL_DEV) return mockDelay(mockFinQuery(ym, ymPrev));
     var body = { token: pw, ym: ym };
     if (ymPrev) body.ym_prev = ymPrev;
@@ -1179,9 +1228,10 @@
     });
     NOT_TIPO_CHART = renderNotasBarChart(NOT_TIPO_CHART, 'not-chart-tipo', 'not-chart-tipo-empty', tipoLabels, tipoData, tipoCores, 'nota');
 
-    /* "Por projeto" (novo, 6ª rodada) — projeto não tem cor própria como
-       tipo (ver .tag-projeto/.tag-projeto-mini, sempre neutra por
-       decisão), então todas as barras usam a mesma cor --gold. Top 8 por
+    /* "Por projeto" (novo, 6ª rodada) — cada barra na cor do projeto
+       (lifeos_projetos.cor, nov/2026; antes todas eram --gold porque
+       projeto não tinha cor). Projeto sem cor continua dourado. O canvas
+       não lê CSS: a cor sai do token --cor-<slug> via getComputedStyle. Top 8 por
        contagem — mais que isso não cabe legível no .not-chart-wrap (mesmo
        raciocínio de qualquer lista "top N" no projeto). Sem entrada "sem
        projeto" aqui — esse número já aparece na linha de stats do card
@@ -1190,13 +1240,14 @@
     NOTAS_HUB.forEach(function (n) { (n.projeto_ids || []).forEach(function (pid) { projCounts[pid] = (projCounts[pid] || 0) + 1; }); });
     var projEntries = Object.keys(projCounts).map(function (pid) {
       var p = findProjetoById(pid);
-      return { label: p ? ((p.emoji ? p.emoji + ' ' : '') + p.name) : '?', count: projCounts[pid] };
+      var cor = (p && p.cor) ? getComputedStyle(document.documentElement).getPropertyValue('--cor-' + p.cor).trim() : '';
+      return { label: p ? ((p.emoji ? p.emoji + ' ' : '') + p.name) : '?', count: projCounts[pid], cor: cor || '#c4913a' };
     }).sort(function (a, b) { return b.count - a.count; }).slice(0, 8);
     $('not-stats-projeto').textContent = projEntries.length === 0 ? 'nenhum projeto ainda' :
       Object.keys(projCounts).length + (Object.keys(projCounts).length === 1 ? ' projeto' : ' projetos') + ' com notas';
     NOT_PROJETO_CHART = renderNotasBarChart(
       NOT_PROJETO_CHART, 'not-chart-projeto', 'not-chart-projeto-empty',
-      projEntries.map(function (e) { return e.label; }), projEntries.map(function (e) { return e.count; }), '#c4913a', 'nota'
+      projEntries.map(function (e) { return e.label; }), projEntries.map(function (e) { return e.count; }), projEntries.map(function (e) { return e.cor; }), 'nota'
     );
 
     renderNotasRecentList();
@@ -1261,8 +1312,9 @@
           (n.projeto_ids || []).forEach(function (pid) {
             var p = findProjetoById(pid);
             if (!p) return;
-            var pg = document.createElement('span'); pg.className = 'tag-projeto-mini';
-            pg.textContent = (p.emoji ? p.emoji + ' ' : '') + p.name;
+            var pg = document.createElement('span'); pg.className = 'tag-projeto-mini proj-cor-marca';
+            preencherRotuloProjeto(pg, p);
+            aplicarCorProjeto(pg, p);
             tagsRow.appendChild(pg);
           });
           main.appendChild(tagsRow);
@@ -1741,8 +1793,9 @@
         var projRow = document.createElement('div'); projRow.className = 'detail-meta-row';
         obj.projeto_ids.forEach(function (pid) {
           var p = findProjetoById(pid);
-          var pg = document.createElement('span'); pg.className = 'tag-projeto-mini';
-          pg.textContent = p ? ((p.emoji ? p.emoji + ' ' : '') + p.name) : '?';
+          var pg = document.createElement('span'); pg.className = 'tag-projeto-mini proj-cor-marca';
+          preencherRotuloProjeto(pg, p);
+          aplicarCorProjeto(pg, p);
           projRow.appendChild(pg);
         });
         meta.appendChild(projRow);
@@ -1966,8 +2019,9 @@
           main.appendChild(n);
           var proj = findProjetoById(t.projeto_id);
           if (proj) {
-            var pspan = document.createElement('span'); pspan.className = 'hub-list-proj';
-            pspan.textContent = (proj.emoji ? proj.emoji + ' ' : '') + proj.name;
+            var pspan = document.createElement('span'); pspan.className = 'hub-list-proj proj-cor-marca';
+            preencherRotuloProjeto(pspan, proj);
+            aplicarCorProjeto(pspan, proj);
             main.appendChild(pspan);
           }
           var tag = document.createElement('span'); tag.className = 'hub-evt-tag'; tag.textContent = t.status;
@@ -2089,8 +2143,9 @@
     host.appendChild(nenhum);
     PROJETOS.filter(function (p) { return p.status === 'Em Progresso' || (currentId && p.id === currentId); }).forEach(function (p) {
       var btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'evento-projeto-opt'; btn.setAttribute('data-id', p.id);
-      btn.textContent = (p.emoji ? p.emoji + ' ' : '') + p.name;
+      btn.type = 'button'; btn.className = 'evento-projeto-opt proj-cor-marca'; btn.setAttribute('data-id', p.id);
+      preencherRotuloProjeto(btn, p);
+      aplicarCorProjeto(btn, p);
       host.appendChild(btn);
     });
   }
@@ -2253,8 +2308,9 @@
         }
         var proj = findProjetoById(ev.projeto_id);
         if (proj) {
-          var pspan = document.createElement('span'); pspan.className = 'hub-list-proj';
-          pspan.textContent = (proj.emoji ? proj.emoji + ' ' : '') + proj.name;
+          var pspan = document.createElement('span'); pspan.className = 'hub-list-proj proj-cor-marca';
+          preencherRotuloProjeto(pspan, proj);
+          aplicarCorProjeto(pspan, proj);
           main.appendChild(pspan);
         }
         var tag = document.createElement('span'); tag.className = 'hub-evt-tag'; tag.textContent = ev.tipo;
@@ -2274,8 +2330,9 @@
         main.appendChild(n);
         var proj = findProjetoById(t.projeto_id);
         if (proj) {
-          var pspan = document.createElement('span'); pspan.className = 'hub-list-proj';
-          pspan.textContent = (proj.emoji ? proj.emoji + ' ' : '') + proj.name;
+          var pspan = document.createElement('span'); pspan.className = 'hub-list-proj proj-cor-marca';
+          preencherRotuloProjeto(pspan, proj);
+          aplicarCorProjeto(pspan, proj);
           main.appendChild(pspan);
         }
         var tag = document.createElement('span'); tag.className = 'hub-evt-tag'; tag.textContent = t.status;
@@ -2415,7 +2472,10 @@
           for (var i = 0; i < PROJETOS.length; i++) { if (PROJETOS[i].id === t.projeto_id) { proj = PROJETOS[i]; break; } }
           if (proj) {
             var pspan = document.createElement('span'); pspan.className = 'tar-mini-card-proj';
-            pspan.textContent = (proj.emoji ? proj.emoji + ' ' : '') + proj.name;
+            preencherRotuloProjeto(pspan, proj);
+            pspan.classList.add('proj-cor-marca');
+            aplicarCorProjeto(pspan, proj);
+            aplicarCorProjeto(card, proj); /* contorno fino na cor do projeto */
             card.appendChild(pspan);
           }
           /* Linha inferior: tags de tipo à esquerda, data no canto direito
@@ -2643,9 +2703,20 @@
 
       var tdName = document.createElement('td');
       var nameCell = document.createElement('div'); nameCell.className = 'proj-name-cell';
-      var avatar = document.createElement('div'); avatar.className = 'proj-avatar'; avatar.textContent = p.emoji || '📁';
+      var avatar = document.createElement('div'); avatar.className = 'proj-avatar';
+      var avatarIco = iconeProjetoEl(p);
+      if (avatarIco) avatar.appendChild(avatarIco); else avatar.textContent = p.emoji || '📁';
+      aplicarCorProjeto(row, p); /* tinge o avatar e a barra — ver bloco COR DE PROJETO */
       var nameSpan = document.createElement('span'); nameSpan.className = 'proj-name'; nameSpan.textContent = p.name;
-      nameCell.appendChild(avatar); nameCell.appendChild(nameSpan);
+      var nameText = document.createElement('div'); nameText.className = 'proj-name-text';
+      nameText.appendChild(nameSpan);
+      /* Descrição abreviada (2 linhas, ver .proj-desc) — o texto inteiro fica no detalhe. */
+      if (p.descricao) {
+        var desc = document.createElement('span'); desc.className = 'proj-desc'; desc.textContent = p.descricao;
+        desc.title = p.descricao;
+        nameText.appendChild(desc);
+      }
+      nameCell.appendChild(avatar); nameCell.appendChild(nameText);
       tdName.appendChild(nameCell);
 
       var tdStatus = document.createElement('td');
@@ -2835,9 +2906,14 @@
     PDET_TASK_FILTER = '';
     switchPdetViewMode('tarefas');
 
-    $('pdet-banner-icon').textContent = p.emoji || '📁';
-    $('pdet-banner').style.setProperty('--pdet-accent', PROJETO_STATUS_COR[p.status] || 'var(--gold)');
+    var pdetIco = iconeProjetoEl(p);
+    $('pdet-banner-icon').textContent = pdetIco ? '' : (p.emoji || '📁');
+    if (pdetIco) $('pdet-banner-icon').appendChild(pdetIco);
+    $('pdet-banner').style.setProperty('--pdet-accent', accentProjeto(p.cor, p.status));
+    aplicarCorProjeto($('projeto-detail-modal'), p);
     $('pdet-name').textContent = p.name;
+    $('pdet-desc').textContent = p.descricao || '';
+    $('pdet-desc').hidden = !p.descricao;
     $('pdet-status-dot').style.background = PROJETO_STATUS_COR[p.status] || 'var(--mute)';
     $('pdet-status-text').textContent = p.status || '—';
 
@@ -2891,7 +2967,11 @@
   function syncProjetoBannerIcon() {
     var v = $('projeto-emoji').value.trim();
     var el = $('projeto-banner-icon');
-    if (v) { el.textContent = v; } else { el.innerHTML = '<i class="fad fa-folder-open"></i>'; }
+    /* Projeto com ícone (gravado no banco, sem campo aqui) mostra o ícone,
+       como no resto do sistema — o emoji fica de reserva. */
+    var ic = iconeProjetoEl(EDIT_PROJETO_ID ? findProjetoById(EDIT_PROJETO_ID) : null);
+    if (ic) { el.textContent = ''; el.appendChild(ic); }
+    else if (v) { el.textContent = v; } else { el.innerHTML = '<i class="fad fa-folder-open"></i>'; }
   }
 
   function openProjetoModal(id) {
@@ -2904,7 +2984,8 @@
     syncProjetoBannerIcon();
     var projetoStatusInicial = p ? p.status : 'Não Iniciado';
     setSingleChip('projeto-status-picker', 'projeto-status', projetoStatusInicial);
-    $('projeto-banner').style.setProperty('--pdet-accent', PROJETO_STATUS_COR[projetoStatusInicial] || 'var(--gold)');
+    $('projeto-descricao').value = (p && p.descricao) ? p.descricao : '';
+    setProjetoCor(p ? (p.cor || null) : null);
     PROJETO_TAGS_SEL = p ? (p.tags || []).slice() : [];
     setMultiChips('projeto-tags-picker', PROJETO_TAGS_SEL);
     $('projeto-error').textContent = '';
@@ -2912,6 +2993,29 @@
     $('projeto-modal').classList.add('open');
     syncModalScrollLock();
     if (!p) { var ni = $('projeto-nome'); if (ni) ni.focus(); }
+  }
+  /* Seletor de cor do #projeto-modal: marca a bolinha, guarda o slug e faz o
+     banner acompanhar ao vivo (sem cor, o banner volta à cor do status). */
+  function buildProjetoCorPicker() {
+    var host = $('projeto-cor-picker'); if (!host) return;
+    host.innerHTML = '';
+    var nenhuma = document.createElement('button');
+    nenhuma.type = 'button'; nenhuma.className = 'cor-opt cor-opt-nenhuma'; nenhuma.setAttribute('data-cor-opt', '');
+    nenhuma.title = 'Sem cor'; nenhuma.setAttribute('aria-label', 'Sem cor');
+    nenhuma.innerHTML = '<i class="fad fa-ban"></i>';
+    host.appendChild(nenhuma);
+    PROJETO_CORES.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'cor-opt'; b.setAttribute('data-cor-opt', c.slug); b.setAttribute('data-cor', c.slug);
+      b.title = c.nome; b.setAttribute('aria-label', c.nome);
+      host.appendChild(b);
+    });
+  }
+  function setProjetoCor(slug) {
+    PROJETO_COR_SEL = slug || null;
+    var btns = document.querySelectorAll('#projeto-cor-picker .cor-opt');
+    for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('is-selected', btns[i].getAttribute('data-cor-opt') === (slug || ''));
+    $('projeto-banner').style.setProperty('--pdet-accent', accentProjeto(PROJETO_COR_SEL, $('projeto-status').value));
   }
   function closeProjetoModal() { $('projeto-modal').classList.remove('open'); EDIT_PROJETO_ID = null; syncModalScrollLock(); }
   function setProjetoSaving(on) { $('projeto-save').disabled = on; $('projeto-save').textContent = on ? 'Salvando…' : 'Salvar'; }
@@ -2921,11 +3025,13 @@
     var name = $('projeto-nome').value.trim();
     var emoji = $('projeto-emoji').value.trim() || null;
     var status = $('projeto-status').value;
+    var descricao = $('projeto-descricao').value.trim() || null;
     if (!name) { $('projeto-error').textContent = 'nome obrigatório'; return; }
+    if (descricao && descricao.length > MAX_PROJETO_DESCRICAO) { $('projeto-error').textContent = 'descrição passa de ' + MAX_PROJETO_DESCRICAO + ' caracteres'; return; }
 
     setProjetoSaving(true);
     $('projeto-error').textContent = '';
-    var payload = { name: name, emoji: emoji, status: status, tags: PROJETO_TAGS_SEL.slice() };
+    var payload = { name: name, emoji: emoji, status: status, tags: PROJETO_TAGS_SEL.slice(), cor: PROJETO_COR_SEL, descricao: descricao };
     var req = EDIT_PROJETO_ID
       ? apiProjetosUpdate(SESSION_PW, EDIT_PROJETO_ID, payload)
       : apiProjetosCreate(SESSION_PW, payload);
@@ -3350,7 +3456,7 @@
          idempotente (só busca o que falta), então isso não gera as 6
          chamadas de novo, só as que realmente faltam (geralmente zero). */
   var HUB_CACHE_KEY = 'lifeos_hub_cache';
-  var HUB_CACHE_V = 5; /* bump: views ganharam o campo padrao */
+  var HUB_CACHE_V = 7; /* bump: projetos ganharam cor, descricao e icone (nov/2026) */
   function readHubCache() {
     try {
       var raw = localStorage.getItem(HUB_CACHE_KEY);
@@ -3793,6 +3899,11 @@
 
   function init() {
     applyIdentidade();
+    if (!FINANCAS_ON) {
+      ['#hero-financas', '.hub-quicknav a[href="financas.html"]', '.drawer-item[href="automacao.html"]'].forEach(function (sel) {
+        var el = document.querySelector(sel); if (el) el.hidden = true;
+      });
+    }
     if (window.LIFEOS_BLOG) window.LIFEOS_BLOG.aplicar();
     /* Recalcula a altura travada da linha do tempo (ver syncEventTimelineHeight)
        no resize — a largura do card muda a altura das células do calendário
@@ -3924,7 +4035,13 @@
       if (!btn) return;
       var status = btn.getAttribute('data-value');
       setSingleChip('projeto-status-picker', 'projeto-status', status);
-      $('projeto-banner').style.setProperty('--pdet-accent', PROJETO_STATUS_COR[status] || 'var(--gold)');
+      $('projeto-banner').style.setProperty('--pdet-accent', accentProjeto(PROJETO_COR_SEL, status));
+    });
+    buildProjetoCorPicker();
+    $('projeto-cor-picker').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.cor-opt') : null;
+      if (!btn) return;
+      setProjetoCor(btn.getAttribute('data-cor-opt') || null);
     });
     $('projeto-tags-picker').addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('.chip-opt') : null;

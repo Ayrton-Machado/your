@@ -399,7 +399,7 @@ function buildTools() {
   },
   {
     name: "search_projetos",
-    description: "Busca projetos do LifeOS por nome, status e tags. Todos os filtros são opcionais e combináveis.",
+    description: "Busca projetos do LifeOS por nome, status e tags. Todos os filtros são opcionais e combináveis. Cada projeto vem com `descricao` (texto curto do que se trata, ou null) e `cor` (nome da cor de identificação, ou null).",
     inputSchema: {
       type: "object",
       properties: {
@@ -817,7 +817,7 @@ Deno.serve(async (req) => {
       return respond(rpcResult(id, {
         protocolVersion: params?.protocolVersion || "2025-06-18",
         capabilities: { tools: {} },
-        serverInfo: { name: "lifeos-mcp", version: "2.7.2" },
+        serverInfo: { name: "lifeos-mcp", version: "2.7.3" },
         instructions: await buildInstructions(REST, restHeaders),
       }));
     }
@@ -1235,7 +1235,7 @@ async function handleSearchProjetos(REST: string, headers: Record<string, string
   const limit = clampLimit(args?.limit);
 
   const q = new URLSearchParams();
-  q.set("select", "id,name,emoji,status,tags");
+  q.set("select", "id,name,emoji,status,tags,cor,descricao,icone");
   if (nome) q.set("name", "ilike." + ilikeContem(nome));
   if (status) q.set("status", "eq." + status);
   if (tagsFiltro.length) q.set("tags", "ov." + pgArrayLiteral(tagsFiltro));
@@ -1243,7 +1243,8 @@ async function handleSearchProjetos(REST: string, headers: Record<string, string
   q.set("limit", String(limit));
   const { rows, total: totalMatches } = await selectPagina(REST, headers, "lifeos_projetos", q);
 
-  const returned = rows.map((p: any) => ({ id: p.id, name: p.name, emoji: p.emoji, status: p.status, tags: p.tags }));
+  // cor (slug da paleta, nov/2026) e descricao curta: só leitura -- a IA não cria nem edita projetos.
+  const returned = rows.map((p: any) => ({ id: p.id, name: p.name, emoji: p.emoji, status: p.status, tags: p.tags, cor: p.cor ?? null, descricao: p.descricao ?? null, icone: p.icone ?? null }));
 
   return toolText(JSON.stringify({
     total_matches: totalMatches, returned: returned.length, truncated: totalMatches > returned.length, projetos: returned,

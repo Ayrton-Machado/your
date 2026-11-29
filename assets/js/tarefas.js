@@ -35,7 +35,7 @@
   var LS_KEY = (window.LIFEOS_CONFIG && window.LIFEOS_CONFIG.sessionKey) || 'financas_master';        /* mesma chave de /financas, /eventos e /lifeos */
   var LS_ACTIVE_PROJETO = 'tarefas_active_projeto'; /* lembra o último projeto aberto, só nesta página */
   var CACHE_KEY = 'tarefas_cache';       /* cache persistente (localStorage) — ver LIFEOS.md */
-  var CACHE_V = 3;                       /* bump: views ganharam o campo `padrao` */
+  var CACHE_V = 5;                       /* bump: projetos ganharam cor, descricao e icone (nov/2026) */
 
   var STATUS_TAREFA = ['Não Iniciado', 'Em Andamento', 'Feito'];
   var TIPOS_TAREFA = ['Vida', 'Organização', 'Documentação', 'Estudo', 'Avaliação', 'Código', 'Freelance', 'Trabalho', 'Tarefa'];
@@ -121,6 +121,41 @@
   function $(id) { return document.getElementById(id); }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function fmtDate(d) { if (!d) return '—'; var p = d.split('-'); return p[2] + '/' + p[1]; }
+/* Cor de projeto (nov/2026): marca o elemento com o slug da paleta
+     (lifeos_projetos.cor); o CSS ([data-cor] → --proj, bloco "COR DE
+     PROJETO") pinta a bolinha. Cópia do hub (LIFEOS.md §2). */
+  function aplicarCorProjeto(el, p) {
+    if (p && p.cor) el.setAttribute('data-cor', p.cor); else el.removeAttribute('data-cor');
+  }
+/* Ícone de projeto (nov/2026): lifeos_projetos.icone guarda o nome de um
+     glifo do Font Awesome já registrado em assets/css/icons.css ("book",
+     "terminal"…). Não há campo na tela — quem preenche é o Claude, direto no
+     banco (LIFEOS.md, "Ícones de projeto"). Ícone vence o emoji; o emoji
+     segue como reserva onde <i> não cabe (<select>, rótulos de gráfico). */
+  var ICONE_RE = /^[a-z0-9-]+$/;
+  function iconeProjetoEl(p) {
+    if (!p || !p.icone || !ICONE_RE.test(p.icone)) return null;
+    var i = document.createElement('i'); i.className = 'fad fa-' + p.icone + ' proj-ico'; i.setAttribute('aria-hidden', 'true');
+    return i;
+  }
+  /* Rótulo "ícone/emoji + nome" num elemento (chips, cards, tags). */
+  function preencherRotuloProjeto(el, p) {
+    el.textContent = '';
+    if (!p) { el.textContent = '?'; return; }
+    var ic = iconeProjetoEl(p);
+    if (ic) el.appendChild(ic); else if (p.emoji) el.appendChild(document.createTextNode(p.emoji + ' '));
+    el.appendChild(document.createTextNode(p.name));
+  }
+
+  /* Trecho de texto puro da descrição (markdown) para o card do kanban —
+     cópia do noteSnippet do hub (LIFEOS.md §2); o CSS corta em 2 linhas. */
+  function descSnippet(md) {
+    if (!md) return '';
+    return String(md)
+      .replace(/^#{1,6}\s+/gm, '').replace(/^>\s?/gm, '').replace(/^\s*([-*+]|\d+\.)\s+/gm, '')
+      .replace(/[*_`]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\s+/g, ' ').trim().slice(0, 240);
+  }
   function findProjeto(id) { for (var i = 0; i < PROJETOS.length; i++) { if (PROJETOS[i].id === id) return PROJETOS[i]; } return null; }
   /* window.marked pode não estar disponível ainda (CDN lento/bloqueado) — cai
      pra texto puro escapado em vez de quebrar a pré-visualização. */
@@ -199,9 +234,9 @@
   function seedMockData() {
     var rnd = seededRandom(seedFromString('tarefas-seed'));
     MOCK_PROJETOS = [
-      { id: 'mock-proj-1', name: 'LifeOS', emoji: '📚', status: 'Em Progresso', tags: ['Pessoal'] },
-      { id: 'mock-proj-2', name: 'Faculdade', emoji: null, status: 'Em Progresso', tags: ['Acadêmico'] },
-      { id: 'mock-proj-3', name: 'sigarp.com.br', emoji: null, status: 'Em Progresso', tags: ['Profissional'] },
+      { id: 'mock-proj-1', name: 'LifeOS', emoji: '📚', icone: 'terminal', status: 'Em Progresso', tags: ['Pessoal'], cor: 'roxo', descricao: null },
+      { id: 'mock-proj-2', name: 'Faculdade', emoji: null, icone: 'book', status: 'Em Progresso', tags: ['Acadêmico'], cor: 'ciano', descricao: null },
+      { id: 'mock-proj-3', name: 'sigarp.com.br', emoji: null, icone: 'file-code', status: 'Em Progresso', tags: ['Profissional'], cor: null, descricao: null },
     ];
     var names = ['Ajustar layout', 'Corrigir bug de datas', 'Escrever documentação', 'Revisar PR', 'Planejar sprint', 'Testar fluxo de pagamento'];
     MOCK_TAREFAS = [];
@@ -357,8 +392,9 @@
     var host = $('tarefa-projeto-picker'); host.innerHTML = '';
     PROJETOS.filter(function (p) { return p.status === 'Em Progresso' || p.id === currentProjetoId; }).forEach(function (p) {
       var btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'chip-opt'; btn.setAttribute('data-value', p.id);
-      btn.textContent = (p.emoji ? p.emoji + ' ' : '') + p.name;
+      btn.type = 'button'; btn.className = 'chip-opt proj-cor-marca'; btn.setAttribute('data-value', p.id);
+      preencherRotuloProjeto(btn, p);
+      aplicarCorProjeto(btn, p);
       host.appendChild(btn);
     });
   }
@@ -679,9 +715,18 @@
              motivo pra esconder de qual projeto cada uma é. */
           var cardProj = findProjeto(t.projeto_id);
           if (cardProj) {
-            var projEl = document.createElement('span'); projEl.className = 'tar-item-proj';
-            projEl.textContent = (cardProj.emoji ? cardProj.emoji + ' ' : '') + cardProj.name;
+            var projEl = document.createElement('span'); projEl.className = 'tar-item-proj proj-cor-marca';
+            preencherRotuloProjeto(projEl, cardProj);
+            aplicarCorProjeto(projEl, cardProj);
+            aplicarCorProjeto(card, cardProj); /* contorno fino na cor do projeto */
             card.appendChild(projEl);
+          }
+          /* Descrição abreviada (2 linhas, .kanban-card-desc) — dá pra saber do
+             que a tarefa trata sem abrir o modal. */
+          var snip = descSnippet(t.descricao);
+          if (snip) {
+            var descEl = document.createElement('div'); descEl.className = 'kanban-card-desc'; descEl.textContent = snip;
+            card.appendChild(descEl);
           }
           if ((t.tipo && t.tipo.length) || t.data_entrega) {
             var meta = document.createElement('div'); meta.className = 'kanban-card-meta';
@@ -784,13 +829,186 @@
   }
   function clearTipoFilter() { TIPO_FILTRO.clear(); buildTipoFilterChips(); renderKanban(); renderListView(); }
 
-  /* ── Toggle de view (Kanban / Lista) ─────────────────────────── */
+  /* ── View · Grafo (nov/2026) ─────────────────────────────────────
+     Responde "o que está no contexto desta tarefa?". Nós: PROJETOS
+     (grandes, na cor do projeto — agrupam as tarefas em volta), TIPOS
+     (losangos neutros — o único elo que cruza projetos) e TAREFAS (pontos
+     na cor do status; borda vermelha = atrasada). Mesmo recorte do kanban
+     (visibleTarefas: projeto ativo, tipo, busca, view salva); concluídas
+     ficam de fora até marcar "mostrar concluídas".
+     Clique numa tarefa: acende o contexto (o projeto dela, os tipos dela e
+     as tarefas que dividem esses tipos, com os projetos delas) e apaga o
+     resto. Clique de novo na mesma tarefa: abre a tarefa. Clique no vazio:
+     volta ao normal.
+     vis-network vem do CDN SÓ quando a aba é aberta (≈500KB) — por isso não
+     é um <script> fixo como Chart.js/marked. Sem a biblioteca (offline,
+     CDN fora), a aba mostra um aviso em vez de quebrar a página. */
+  var VIS_SRC = 'https://cdn.jsdelivr.net/npm/vis-network@9.1.9/standalone/umd/vis-network.min.js';
+  var VIS_PROMISE = null;
+  var GRAFO_NET = null, GRAFO_NODES = null, GRAFO_EDGES = null;
+  var GRAFO_ORIG = {};          /* id -> { cor do rótulo } original, pra desfazer o foco */
+  var GRAFO_FOCO = null;        /* id do nó em foco, null = nenhum */
+  var GRAFO_MOSTRAR_FEITAS = false;
+
+  function carregarVis() {
+    if (window.vis && window.vis.Network) return Promise.resolve();
+    if (!VIS_PROMISE) {
+      VIS_PROMISE = new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = VIS_SRC; s.async = true;
+        s.onload = function () { resolve(); };
+        s.onerror = function () { VIS_PROMISE = null; reject(new Error('vis_cdn')); };
+        document.head.appendChild(s);
+      });
+    }
+    return VIS_PROMISE;
+  }
+  /* Canvas não lê CSS: as cores saem dos tokens via getComputedStyle. */
+  function tokenGrafo(nome, fallback) {
+    var v = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+    return v || fallback;
+  }
+  function corDoProjeto(p) {
+    var ouro = tokenGrafo('--gold', '#c4913a');
+    return (p && p.cor) ? tokenGrafo('--cor-' + p.cor, ouro) : ouro;
+  }
+
+  function renderGrafo() {
+    if (TAR_VIEW !== 'grafo') return;
+    $('grafo-erro').hidden = true;
+    carregarVis().then(montarGrafo).catch(function () {
+      $('grafo-erro').hidden = false; $('grafo-vazio').hidden = true;
+    });
+  }
+
+  function montarGrafo() {
+    var concl = statusConcluido(STATUS_TAREFA), hoje = todayISO();
+    var tarefas = visibleTarefas().filter(function (t) { return GRAFO_MOSTRAR_FEITAS || t.status !== concl; });
+    var host = $('grafo-canvas');
+    $('grafo-vazio').hidden = tarefas.length > 0;
+    host.hidden = !tarefas.length;
+    if (GRAFO_NET) { GRAFO_NET.destroy(); GRAFO_NET = null; }
+    GRAFO_FOCO = null; GRAFO_ORIG = {};
+    if (!tarefas.length) return;
+
+    var TXT = tokenGrafo('--text', '#e7e9ee'), DIM = tokenGrafo('--dim', '#9aa3b2');
+    var RED = tokenGrafo('--red', '#e5616a'), SURF = tokenGrafo('--surface-2', '#1b1f27');
+    var FONTE = tokenGrafo('--mono', "'DM Sans', sans-serif");
+    var nodes = [], edges = [], vistoProj = {}, vistoTipo = {};
+
+    tarefas.forEach(function (t) {
+      var p = findProjeto(t.projeto_id);
+      if (p && !vistoProj[p.id]) {
+        vistoProj[p.id] = true;
+        var cp = corDoProjeto(p);
+        nodes.push({ id: 'p:' + p.id, label: p.name, shape: 'dot', size: 24, mass: 5,
+          color: { background: cp, border: cp, highlight: { background: cp, border: TXT }, hover: { background: cp, border: TXT } },
+          font: { color: TXT, size: 17, face: FONTE, strokeWidth: 4, strokeColor: SURF } });
+      }
+      var atrasada = t.status !== concl && t.data_entrega && t.data_entrega < hoje;
+      var cs = STATUS_COR[t.status] || DIM;
+      nodes.push({ id: 't:' + t.id, label: t.name, shape: 'dot', size: 8, borderWidth: atrasada ? 3 : 1,
+        color: { background: cs, border: atrasada ? RED : cs, highlight: { background: cs, border: TXT }, hover: { background: cs, border: TXT } },
+        font: { color: DIM, size: 11, face: FONTE },
+        title: t.name + (p ? ' · ' + p.name : '') + (atrasada ? ' · atrasada' : '') });
+      if (p) edges.push({ from: 't:' + t.id, to: 'p:' + p.id, width: 1.6, length: 70, color: { color: corDoProjeto(p), opacity: 0.75 } });
+      (t.tipo || []).forEach(function (tp) {
+        if (!vistoTipo[tp]) {
+          vistoTipo[tp] = true;
+          nodes.push({ id: 'k:' + tp, label: tp, shape: 'diamond', size: 9, mass: 2,
+            color: { background: SURF, border: DIM, highlight: { background: SURF, border: TXT }, hover: { background: SURF, border: TXT } },
+            font: { color: DIM, size: 12, face: FONTE } });
+        }
+        edges.push({ from: 't:' + t.id, to: 'k:' + tp, width: 1, length: 190, dashes: [3, 5], color: { color: DIM, opacity: 0.35 } });
+      });
+    });
+    nodes.forEach(function (n) { GRAFO_ORIG[n.id] = n.font.color; });
+
+    GRAFO_NODES = new vis.DataSet(nodes);
+    GRAFO_EDGES = new vis.DataSet(edges.map(function (e, i) { e.id = 'e' + i; return e; }));
+    GRAFO_NET = new vis.Network(host, { nodes: GRAFO_NODES, edges: GRAFO_EDGES }, {
+      /* zoomView:false — a roda do mouse ANDA pela vista (rodaGrafo); zoom é Ctrl+roda. */
+      interaction: { hover: true, tooltipDelay: 150, zoomView: false },
+      physics: { solver: 'barnesHut', barnesHut: { gravitationalConstant: -4200, springConstant: 0.03, avoidOverlap: 0.2 }, stabilization: { iterations: 300 } },
+      edges: { smooth: false, selectionWidth: 0 },
+    });
+    /* Depois de assentar, para a física: o desenho fica parado e cada nó
+       arrastado fica onde foi solto. */
+    if (!GRAFO_RODA_LIGADA) { host.addEventListener('wheel', rodaGrafo, { passive: false }); GRAFO_RODA_LIGADA = true; }
+    GRAFO_NET.once('stabilizationIterationsDone', function () { GRAFO_NET.setOptions({ physics: false }); });
+    GRAFO_NET.on('click', function (params) {
+      var id = params.nodes && params.nodes[0];
+      if (!id) { focarGrafo(null); return; }
+      if (id.indexOf('t:') === 0 && GRAFO_FOCO === id) { openTarefaModal(id.slice(2)); return; }
+      focarGrafo(id);
+    });
+  }
+
+  /* Roda do mouse sobre o grafo (pedido do dono): rolar ANDA pela vista —
+     vertical; Shift+rolar ou touchpad, horizontal — e Ctrl+rolar (ou pinça
+     no touchpad, que chega como wheel com ctrlKey) dá zoom. preventDefault
+     segura a rolagem da página enquanto o ponteiro está no grafo. Ligado
+     uma vez só (o contêiner é o mesmo entre renders). */
+  var GRAFO_RODA_LIGADA = false;
+  function rodaGrafo(e) {
+    if (!GRAFO_NET) return;
+    e.preventDefault();
+    var escala = GRAFO_NET.getScale();
+    if (e.ctrlKey || e.metaKey) {
+      var nova = Math.min(3, Math.max(0.2, escala * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
+      GRAFO_NET.moveTo({ scale: nova });
+      return;
+    }
+    var dx = e.deltaX, dy = e.deltaY;
+    if (e.shiftKey && !dx) { dx = dy; dy = 0; }
+    var pos = GRAFO_NET.getViewPosition();
+    GRAFO_NET.moveTo({ position: { x: pos.x + dx / escala, y: pos.y + dy / escala } });
+  }
+
+  /* Vizinhança "de contexto" de um nó: tarefa → o projeto dela, os tipos
+     dela, as tarefas que dividem esses tipos e os projetos dessas tarefas.
+     Projeto → as tarefas dele e os tipos delas. Tipo → as tarefas dele e
+     os projetos delas. */
+  function contextoGrafo(id) {
+    var keep = {}; keep[id] = true;
+    function vizinhos(n) { return GRAFO_NET.getConnectedNodes(n); }
+    function marcar(lista) { lista.forEach(function (n) { keep[n] = true; }); }
+    if (id.indexOf('t:') === 0) {
+      vizinhos(id).forEach(function (n) {
+        keep[n] = true;
+        if (n.indexOf('k:') === 0) vizinhos(n).forEach(function (t2) { keep[t2] = true; marcar(vizinhos(t2).filter(function (x) { return x.indexOf('p:') === 0; })); });
+      });
+    } else {
+      vizinhos(id).forEach(function (t2) {
+        keep[t2] = true;
+        marcar(vizinhos(t2).filter(function (x) { return x.indexOf(id.indexOf('p:') === 0 ? 'k:' : 'p:') === 0; }));
+      });
+    }
+    return keep;
+  }
+
+  function focarGrafo(id) {
+    GRAFO_FOCO = id;
+    var keep = id ? contextoGrafo(id) : null;
+    GRAFO_NODES.update(GRAFO_NODES.getIds().map(function (n) {
+      var on = !keep || keep[n];
+      return { id: n, opacity: on ? 1 : 0.12, font: { color: on ? GRAFO_ORIG[n] : 'rgba(0,0,0,0)' } };
+    }));
+    GRAFO_EDGES.update(GRAFO_EDGES.get().map(function (e) {
+      var on = !keep || (keep[e.from] && keep[e.to]);
+      return { id: e.id, hidden: !on };
+    }));
+  }
+
+  /* ── Toggle de view (Kanban / Lista / Grafo) ─────────────────── */
   function switchTarView(id) {
     TAR_VIEW = id;
     var tabs = document.querySelectorAll('.view-tab');
     for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('active', tabs[i].getAttribute('data-view') === id);
     $('kanban-board').hidden = id !== 'kanban';
     $('view-lista').hidden = id !== 'lista';
+    $('view-grafo').hidden = id !== 'grafo';
+    if (id === 'grafo') renderGrafo();
   }
 
   /* Prioridade de status na view · Lista — pendentes primeiro, "Feito" por
@@ -803,6 +1021,7 @@
 
   /* ── View · Lista (tabela, pendentes primeiro, depois por data de entrega) ── */
   function renderListView() {
+    renderGrafo(); /* o grafo acompanha os mesmos filtros (só age com a aba aberta) */
     var tbody = $('tar-list-tbody'); tbody.innerHTML = '';
     var rows = visibleTarefas().slice().sort(function (a, b) {
       var sa = LISTA_STATUS_ORDER[a.status], sb = LISTA_STATUS_ORDER[b.status];
@@ -824,8 +1043,9 @@
       if (!ACTIVE_PROJETO_ID) {
         var rowProj = findProjeto(t.projeto_id);
         if (rowProj) {
-          var projEl = document.createElement('span'); projEl.className = 'tar-item-proj';
-          projEl.textContent = (rowProj.emoji ? rowProj.emoji + ' ' : '') + rowProj.name;
+          var projEl = document.createElement('span'); projEl.className = 'tar-item-proj proj-cor-marca';
+          preencherRotuloProjeto(projEl, rowProj);
+          aplicarCorProjeto(projEl, rowProj);
           td1.appendChild(projEl);
         }
       }
@@ -1310,6 +1530,8 @@
     $('projeto-select').addEventListener('change', function (e) { setActiveProjeto(e.target.value); });
     $('busca-input').addEventListener('input', function (e) { BUSCA_FILTRO = e.target.value.trim().toLowerCase(); renderKanban(); renderListView(); });
     $('add-tarefa-btn').addEventListener('click', function () { openTarefaModal(null); });
+    $('grafo-enquadrar').addEventListener('click', function () { if (GRAFO_NET) GRAFO_NET.fit({ animation: { duration: 400 } }); });
+    $('grafo-feitas').addEventListener('change', function (e) { GRAFO_MOSTRAR_FEITAS = e.target.checked; renderGrafo(); });
 
     $('kanban-board').addEventListener('click', function (e) {
       var card = e.target.closest ? e.target.closest('.kanban-card') : null;

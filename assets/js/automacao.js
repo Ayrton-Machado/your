@@ -21,6 +21,13 @@
   var CFG = window.LIFEOS_CONFIG;
   if (!CFG) throw new Error('lifeos-config.js não carregou — confira a tag <script> em automacao.html');
 
+  /* Módulo Finanças desligado em lifeos-config.js (modulos.financas = false):
+     a Automação (que lança movimentações pelo celular) não tem o que mostrar — volta para o hub antes de pintar. */
+  if (window.LIFEOS_CONFIG && window.LIFEOS_CONFIG.modulos && window.LIFEOS_CONFIG.modulos.financas === false) {
+    location.replace('lifeos.html');
+    return;
+  }
+
   var SUPABASE_URL = CFG.supabaseUrl;
   var ANON_KEY = CFG.anonKey;
   var LS_KEY = CFG.sessionKey;

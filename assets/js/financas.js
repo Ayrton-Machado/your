@@ -26,6 +26,13 @@
 (function () {
   'use strict';
 
+  /* Módulo Finanças desligado em lifeos-config.js (modulos.financas = false):
+     esta página não tem o que mostrar — volta para o hub antes de pintar. */
+  if (window.LIFEOS_CONFIG && window.LIFEOS_CONFIG.modulos && window.LIFEOS_CONFIG.modulos.financas === false) {
+    location.replace('lifeos.html');
+    return;
+  }
+
   /* ── Config ──────────────────────────────────────────────────── */
   /* URL derivada de lifeos-config.js — o único arquivo que um fork edita.
      Ver LIFEOS.md §2 sobre a config ser a exceção à regra de isolamento. */

@@ -393,7 +393,8 @@ rolam até Manifestações):
   projetos de verdade) de "nenhum projeto com esse status" (filtro sem
   match). Cada linha: **avatar** (emoji do projeto ou 📁 genérico,
   quadrado `.proj-avatar`) + nome (itálico, mesmo peso visual de
-  `.hub-cal-label`), **status** (pill com dot colorido —
+  `.hub-cal-label`) + **descrição curta** abreviada em 2 linhas
+  (`.proj-desc`, nov/2026 — o texto inteiro fica no detalhe), **status** (pill com dot colorido —
   `PROJETO_STATUS_COR`, 4 valores incluindo `Pausado` → `var(--blue)`, o
   único status de Projeto sem equivalente em Tarefa), **tags** (chips,
   `.proj-tag`), **progresso** (barra + "`x/y tarefas`", calculado na hora
@@ -415,8 +416,10 @@ rolam até Manifestações):
   - **`#projeto-detail-modal`** (aberto ao clicar numa linha da tabela,
     fora de `.row-actions` — `openProjetoDetail(id)`; só leitura, Editar/
     Excluir continuam sendo as ações da linha, não duplicadas aqui). Banner
-    com ícone/emoji do projeto sobre gradiente na cor do status
-    (`PROJETO_STATUS_COR`). Corpo dividido em dois pares de blocos que se
+    com ícone/emoji do projeto sobre gradiente na **cor do projeto** — ou,
+    se ele não tiver cor, na do status (`accentProjeto`,
+    `PROJETO_STATUS_COR`). A descrição curta aparece inteira abaixo do nome.
+    Corpo dividido em dois pares de blocos que se
     alternam via **toggle Tarefas/Notas** no canto superior esquerdo do
     banner (`#pdet-view-toggle`, 3ª rodada set/2026 — pedido explícito do
     o autor: "visão bem centralizada e dinâmica" de tudo que existe no LifeOS
@@ -448,6 +451,53 @@ rolam até Manifestações):
       esse rodapé agora serve só tarefa e evento (Editar/Excluir); pra
       nota fica sempre `hidden`. Leva pra `notas.html?nota=<id>`,
       ver `NOTAS.md` §2 — nunca dois modais abertos ao mesmo tempo.
+
+  **Cor e descrição de projeto (nov/2026, migration
+  `0012_lifeos_projetos_cor_descricao.sql`).** `cor` é o slug de uma
+  paleta fixa de 10 cores fortes (verde, amarelo, vermelho, branco, rosa,
+  laranja, roxo, ciano, azul — o azul Bic —, marrom;
+  `CORES_VALIDAS` na Edge Function, `PROJETO_CORES` no hub), escolhida por
+  bolinhas no `#projeto-modal`; nulo = sem cor, aparência de antes. O CSS
+  de cada página traduz `[data-cor]` em `--proj` (bloco "COR DE PROJETO",
+  copiado em `lifeos.html`, `tarefas.html` e `notas.html`). A cor é
+  **detalhe de identidade**, nunca o sinal de status: tinge o avatar e a
+  barra de progresso da linha, põe uma bolinha + o nome tingido no rótulo
+  do projeto (cards de tarefa no hub e em `tarefas.html`, rótulos de nota
+  no hub e em `notas.html`, seletores de projeto) e colore as barras do
+  gráfico "Notas por projeto". Fundo de coluna do kanban, selo e pill
+  continuam sendo do status. Algumas cores coincidem com as de status
+  (verde, amarelo, vermelho) por escolha do dono: a paleta prioriza cores
+  bem distintas entre si, e o status segue legível pelo fundo da coluna e
+  pelo selo. `descricao` é texto
+  simples de até 300 caracteres (`MAX_DESCRICAO`). O MCP devolve os dois
+  campos no `search_projetos` (só leitura — a IA não edita projetos).
+
+  **Card de tarefa (nov/2026).** O card de tarefa (mini-kanban do hub e
+  kanban de `tarefas.html`) ganha um **contorno de 1px na cor do projeto**,
+  nos quatro lados — o fundo continua sendo do status. No kanban de
+  `tarefas.html` o card mostra também a **descrição da tarefa** abreviada em
+  2 linhas (`descSnippet`: o markdown vira texto puro); o mini-kanban do
+  hub fica compacto, sem ela.
+
+  **Ícones de projeto (nov/2026, coluna `icone`, também da migration 0012).**
+  Em vez do emoji, um projeto pode ter um ícone do Font Awesome — o nome do
+  glifo (`terminal`, `book`), mostrado como `<i class="fad fa-<nome>">`.
+  O ícone vence o emoji; o emoji fica de reserva onde `<i>` não cabe
+  (`<select>`, rótulos de gráfico, PDF, editor de views). **Não há campo na
+  tela, de propósito:** o dono pede ao Claude "atualizar ícones" e ele faz
+  direto no banco. Como fazer:
+  1. Ler os projetos: `npx supabase db query --remote --read-only "select id, name, descricao, icone from lifeos_projetos order by name"`.
+  2. Escolher, pelo nome e pela descrição, um ícone **que já esteja em
+     `assets/css/icons.css`** (os ~100 glifos registrados bastam — só
+     registrar outro se nenhum servir, e aí é preciso deploy do site).
+  3. Mostrar a lista ao dono e, com o ok, gravar:
+     `npx supabase db query --remote --yes "update lifeos_projetos set icone = 'terminal', updated_at = now() where id = '<id>'"`
+     (`icone = null` volta ao emoji).
+
+  Não precisa de deploy: o site lê o ícone do banco. O hub pode mostrar o
+  ícone antigo até recarregar os dados (↻). A Edge Function só **devolve**
+  `icone` — create/update do modal não o aceitam nem o apagam.
+
 - **`#hero-manifestacoes`** (última hero-section — ver §3.3): grid de
   `.manif-card` (`.manif-grid`, **3 colunas fixas no desktop**
   `repeat(3, 1fr)` — era `auto-fill`/`minmax(220px, 1fr)`, que cabia 4
@@ -779,6 +829,24 @@ e §6.1) — essa assimetria é proposital, não um descuido.
   estado vazio (`#projeto-empty`, nenhum projeto ainda) mostra um link
   `<a href="lifeos.html#hero-projetos">`, não mais um botão que abre modal
   local.
+- **View · Grafo** (nov/2026, terceira aba do `.view-tabs`, `renderGrafo`
+  em `tarefas.js`): responde "o que está no contexto desta tarefa?". Nós
+  de **projeto** (grandes, na cor do projeto, agrupando as tarefas em
+  volta), de **tipo** (losangos neutros — o único elo que cruza projetos) e
+  de **tarefa** (cor do status; borda vermelha = atrasada). Mesmo recorte do
+  kanban (`visibleTarefas`); concluídas só com "mostrar concluídas". Clique
+  numa tarefa acende o contexto — projeto dela, tipos dela, tarefas que
+  dividem esses tipos e os projetos delas — e apaga o resto; clique de novo
+  abre a tarefa (`openTarefaModal`); clique no vazio desfaz. **Rolar anda**
+  pela vista (Shift+rolar ou touchpad: horizontal) e **Ctrl+rolar dá zoom**
+  (`rodaGrafo`, com `zoomView: false` na biblioteca); o botão **enquadrar**
+  (`fit`) traz tudo de volta. Sem
+  dependências entre tarefas e sem notas, por decisão do dono. Biblioteca:
+  **vis-network 9.1.9** via CDN, carregada **só ao abrir a aba** (≈500KB) —
+  por isso não é `<script>` fixo; sem ela, a aba mostra aviso em vez de
+  quebrar. O contêiner `.grafo-canvas` anula o `--zoom` do painel
+  (`zoom: calc(1 / var(--zoom))`): com o zoom de 110%, o canvas convertia o
+  clique com coordenadas erradas e ele caía fora do nó.
 - **Toggle Kanban/Lista** (`.view-tabs`, mesma linha do select de projeto,
   alturas iguais — 48px fixo nos dois pra não desalinhar por causa da
   diferença de métrica entre `<select>` e `<button>`): alterna entre o
@@ -964,8 +1032,10 @@ deste doc:**
 
 ```sql
 lifeos_projetos: id uuid, name text, emoji text (nullable),
-  status text check ('Não Iniciado'|'Em Progresso'|'Feito'|'Pausado'),
-  tags text[] (subset de Pessoal|Profissional|Acadêmico|Configuração),
+  status text (vocabulário projeto_status),
+  tags text[] (vocabulário projeto_tag),
+  cor text (nullable, slug da paleta — validado na Edge Function, 0012),
+  descricao text (nullable, até 300 caracteres, 0012),
   created_at, updated_at
 
 lifeos_tarefas: id uuid, name text,
@@ -1763,6 +1833,25 @@ comportamento histórico.
 
 A escolha vale para quem **não vai publicar nada**: uma capa vazia no ar é
 pior que não ter capa.
+
+### 16.1 Desligar Finanças (`LIFEOS_CONFIG.modulos.financas`)
+
+Mesmo espírito, para o módulo de Finanças (nov/2026). `modulos.financas:
+false` em `lifeos-config.js`:
+
+- **Hub:** `FINANCAS_ON` (lido do config em `lifeos.js`) faz `apiFinQuery`
+  responder vazio sem ir à rede — é o único caminho de busca financeira do
+  hub, então calendário, modal do dia e cache seguem funcionando com listas
+  vazias. `init()` esconde `#hero-financas`, o atalho do quicknav e o item
+  **Automação** do menu.
+- **`financas.html` e `automacao.html`:** voltam para o hub
+  (`location.replace`) antes de pintar.
+- **Tags:** os domínios cuja tabela é `lifeos_movimentacoes` saem da tela.
+- **Não apaga nada:** tabelas, dados, Edge Functions e o deploy continuam.
+  `true` (ou a chave ausente) religa tudo.
+- **O MCP não muda:** ele roda no servidor e não lê `lifeos-config.js`; as
+  tools financeiras (`resumo_financeiro`, `search_movimentacoes`,
+  `create_movimentacao`, `update_movimentacao`) continuam disponíveis.
 
 ---
 

@@ -29,7 +29,7 @@
   var ANON_KEY = window.LIFEOS_CONFIG ? window.LIFEOS_CONFIG.anonKey : '';
   var LS_KEY = (window.LIFEOS_CONFIG && window.LIFEOS_CONFIG.sessionKey) || 'financas_master';    /* mesma chave de /financas, /tarefas e /lifeos */
   var CACHE_KEY = 'notas_cache';     /* cache persistente (localStorage) — ver LIFEOS.md */
-  var CACHE_V = 3;                   /* bump: views ganharam o campo `padrao` */
+  var CACHE_V = 5;                   /* bump: projetos ganharam cor, descricao e icone (nov/2026) */
 
   /* Os 12 valores reais da base Notion (ver NOTAS.md) — mais do que os 9
      listados no CLAUDE.md pessoal (Pessoal/Relato/Documentação faltavam lá). */
@@ -104,6 +104,31 @@
   /* ── Helpers ─────────────────────────────────────────────────── */
   function $(id) { return document.getElementById(id); }
   function fmtDate(d) { if (!d) return '—'; var p = d.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+/* Cor de projeto (nov/2026): marca o elemento com o slug da paleta
+     (lifeos_projetos.cor); o CSS ([data-cor] → --proj, bloco "COR DE
+     PROJETO") pinta a bolinha. Cópia do hub (LIFEOS.md §2). */
+  function aplicarCorProjeto(el, p) {
+    if (p && p.cor) el.setAttribute('data-cor', p.cor); else el.removeAttribute('data-cor');
+  }
+/* Ícone de projeto (nov/2026): lifeos_projetos.icone guarda o nome de um
+     glifo do Font Awesome já registrado em assets/css/icons.css ("book",
+     "terminal"…). Não há campo na tela — quem preenche é o Claude, direto no
+     banco (LIFEOS.md, "Ícones de projeto"). Ícone vence o emoji; o emoji
+     segue como reserva onde <i> não cabe (<select>, rótulos de gráfico). */
+  var ICONE_RE = /^[a-z0-9-]+$/;
+  function iconeProjetoEl(p) {
+    if (!p || !p.icone || !ICONE_RE.test(p.icone)) return null;
+    var i = document.createElement('i'); i.className = 'fad fa-' + p.icone + ' proj-ico'; i.setAttribute('aria-hidden', 'true');
+    return i;
+  }
+  /* Rótulo "ícone/emoji + nome" num elemento (chips, cards, tags). */
+  function preencherRotuloProjeto(el, p) {
+    el.textContent = '';
+    if (!p) { el.textContent = '?'; return; }
+    var ic = iconeProjetoEl(p);
+    if (ic) el.appendChild(ic); else if (p.emoji) el.appendChild(document.createTextNode(p.emoji + ' '));
+    el.appendChild(document.createTextNode(p.name));
+  }
   function findProjeto(id) { for (var i = 0; i < PROJETOS.length; i++) { if (PROJETOS[i].id === id) return PROJETOS[i]; } return null; }
   function projetoLabel(p) { return (p.emoji ? p.emoji + ' ' : '') + p.name; }
 
@@ -125,8 +150,9 @@
     return s;
   }
   function buildProjetoTag(p) {
-    var s = document.createElement('span'); s.className = 'tag-projeto';
-    s.textContent = p ? projetoLabel(p) : '?';
+    var s = document.createElement('span'); s.className = 'tag-projeto proj-cor-marca';
+    preencherRotuloProjeto(s, p);
+    aplicarCorProjeto(s, p);
     return s;
   }
   /* window.marked pode não estar disponível ainda (CDN lento/bloqueado) — cai
@@ -224,9 +250,9 @@
   var MOCK_NOTAS = null;
   function seedMockData() {
     MOCK_PROJETOS = [
-      { id: 'mock-proj-1', name: 'LifeOS', emoji: '📚', status: 'Em Progresso', tags: ['Pessoal'] },
-      { id: 'mock-proj-2', name: 'Faculdade', emoji: null, status: 'Em Progresso', tags: ['Acadêmico'] },
-      { id: 'mock-proj-3', name: 'Psicodelia', emoji: null, status: 'Feito', tags: ['Pessoal'] },
+      { id: 'mock-proj-1', name: 'LifeOS', emoji: '📚', icone: 'terminal', status: 'Em Progresso', tags: ['Pessoal'], cor: 'roxo', descricao: null },
+      { id: 'mock-proj-2', name: 'Faculdade', emoji: null, icone: 'book', status: 'Em Progresso', tags: ['Acadêmico'], cor: 'ciano', descricao: null },
+      { id: 'mock-proj-3', name: 'Psicodelia', emoji: null, icone: 'sparkles', status: 'Feito', tags: ['Pessoal'], cor: 'rosa', descricao: null },
     ];
     MOCK_NOTAS = [
       {

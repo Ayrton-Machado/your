@@ -75,6 +75,21 @@ window.LIFEOS_CONFIG = {
     habilitado: true,
   },
 
+  /* ── Módulos ──────────────────────────────────────────────────────────
+   * Liga/desliga áreas inteiras do painel, no mesmo espírito do `blog`.
+   * Ausente ou `true` = ligado (o comportamento histórico).
+   *
+   * `financas: false` — o hub não busca nem mostra Finanças (seção, atalho
+   * do topo, item "Automação" do menu); financas.html e automacao.html
+   * voltam para o hub; a tela de Tags esconde os vocabulários de
+   * movimentação. Não apaga nada: tabelas, dados e Edge Functions seguem
+   * lá, e religar aqui traz tudo de volta. As tools financeiras do MCP
+   * continuam existindo — o MCP roda no servidor e não lê este arquivo.
+   */
+  modulos: {
+    financas: false,
+  },
+
   /* ── Tema ─────────────────────────────────────────────────────────────
    * Paleta padrão DESTA instância. Um dos arquivos em
    * `assets/css/themes/lifeos/` (hoje: sepia, noite, carvao, floresta).

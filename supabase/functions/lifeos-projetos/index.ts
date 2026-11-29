@@ -49,6 +49,15 @@ const cors = {
 const STATUS_VALIDOS = ["Não Iniciado", "Em Progresso", "Feito", "Pausado"];
 const TAGS_VALIDAS = ["Pessoal", "Profissional", "Acadêmico", "Configuração"];
 
+// Cor do projeto (nov/2026): slug de uma PALETA FIXA, não hex livre -- o
+// banco guarda o nome, o front de cada página mapeia nome -> cor. Assim o
+// tom pode ser ajustado sem migrar dado. 10 cores fortes escolhidas pelo
+// dono (algumas coincidem com as de status, de propósito). Mesma lista em
+// lifeos.js, tarefas.js, notas.js e lifeos-mcp (cópia, LIFEOS.md §2).
+const CORES_VALIDAS = ["verde", "amarelo", "vermelho", "branco", "rosa", "laranja", "roxo", "ciano", "azul", "marrom"];
+// Descrição curta, exibida abreviada no card. Mesmo limite no front e no MCP.
+const MAX_DESCRICAO = 300;
+
 // ── Vocabulário dinâmico ──────────────────────────────────────────────
 // As constantes acima viraram FALLBACK. Desde a migration 0002 a lista de
 // verdade esta em `lifeos_vocabularios`, editavel em LifeOS > menu > Tags.
@@ -140,7 +149,28 @@ Deno.serve(async (req) => {
 });
 
 function normalizeRow(r: any) {
-  return { id: r.id, name: r.name, emoji: r.emoji, status: r.status, tags: r.tags ?? [] };
+  return {
+    id: r.id, name: r.name, emoji: r.emoji, status: r.status, tags: r.tags ?? [],
+    cor: r.cor ?? null, descricao: r.descricao ?? null,
+    // icone: só leitura aqui -- é gravado direto no banco (LIFEOS.md,
+    // "Ícones de projeto"). create/update não o aceitam nem o apagam.
+    icone: r.icone ?? null,
+  };
+}
+
+// cor: slug da paleta ou null (sem cor). undefined = valor inválido.
+function validCor(v: unknown): string | null | undefined {
+  if (v === null || v === undefined || v === "") return null;
+  const s = String(v).trim();
+  return CORES_VALIDAS.includes(s) ? s : undefined;
+}
+
+// descricao: texto aparado ou null. undefined = passou do limite.
+function validDescricao(v: unknown): string | null | undefined {
+  if (v === null || v === undefined) return null;
+  const s = String(v).trim();
+  if (!s) return null;
+  return s.length > MAX_DESCRICAO ? undefined : s;
 }
 
 function validTags(tags: unknown): string[] | null {
@@ -192,10 +222,16 @@ async function handleCreate(REST: string, headers: Record<string, string>, proje
   const tags = validTags(projeto.tags);
   if (tags === null) return json({ ok: false, error: "invalid_tags" }, 400);
 
+  const cor = validCor(projeto.cor);
+  if (cor === undefined) return json({ ok: false, error: "invalid_cor" }, 400);
+
+  const descricao = validDescricao(projeto.descricao);
+  if (descricao === undefined) return json({ ok: false, error: "invalid_descricao" }, 400);
+
   const r = await fetch(`${REST}/lifeos_projetos`, {
     method: "POST",
     headers: { ...headers, Prefer: "return=representation" },
-    body: JSON.stringify({ name, emoji, status, tags }),
+    body: JSON.stringify({ name, emoji, status, tags, cor, descricao }),
   });
   if (!r.ok) return json({ ok: false, error: `db_error: ${r.status} ${await r.text()}` }, 502);
   const rows = await r.json();
@@ -225,6 +261,16 @@ async function handleUpdate(REST: string, headers: Record<string, string>, id: s
     const tags = validTags(patch.tags);
     if (tags === null) return json({ ok: false, error: "invalid_tags" }, 400);
     update.tags = tags;
+  }
+  if ("cor" in patch) {
+    const cor = validCor(patch.cor);
+    if (cor === undefined) return json({ ok: false, error: "invalid_cor" }, 400);
+    update.cor = cor;
+  }
+  if ("descricao" in patch) {
+    const descricao = validDescricao(patch.descricao);
+    if (descricao === undefined) return json({ ok: false, error: "invalid_descricao" }, 400);
+    update.descricao = descricao;
   }
   if (!Object.keys(update).length) return json({ ok: false, error: "empty_patch" }, 400);
   update.updated_at = new Date().toISOString();

@@ -545,6 +545,32 @@
     table.notas-table tr:hover td { background: var(--gold-wash); }
     /* ═══ SYSTEM SKIN ▸ END ═══ */
 
+    /* ═══ COR DE PROJETO (nov/2026) ═══
+       Paleta categórica fixa, cópia da de lifeos.html (ver o comentário lá).
+       Aqui a cor só marca o rótulo do projeto — o status continua com o
+       fundo da coluna e o selo. */
+    :root {
+      --cor-verde: #22c55e;   --cor-amarelo: #facc15; --cor-vermelho: #ef4444; --cor-branco: #f2f2f2;
+      --cor-rosa: #ec4899;    --cor-laranja: #f97316; --cor-roxo: #a855f7;     --cor-ciano: #06b6d4;
+      --cor-azul: #1f4fd8;    --cor-marrom: #8b4513;
+    }
+    [data-cor="verde"]    { --proj: var(--cor-verde); }
+    [data-cor="amarelo"]  { --proj: var(--cor-amarelo); }
+    [data-cor="vermelho"] { --proj: var(--cor-vermelho); }
+    [data-cor="branco"]   { --proj: var(--cor-branco); }
+    [data-cor="rosa"]     { --proj: var(--cor-rosa); }
+    [data-cor="laranja"]  { --proj: var(--cor-laranja); }
+    [data-cor="roxo"]     { --proj: var(--cor-roxo); }
+    [data-cor="ciano"]    { --proj: var(--cor-ciano); }
+    [data-cor="azul"]     { --proj: var(--cor-azul); }
+    [data-cor="marrom"]   { --proj: var(--cor-marrom); }
+    .proj-cor-marca[data-cor]::before {
+      content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--proj); margin-right: 6px; vertical-align: 0.08em;
+    }
+    .proj-ico { margin-right: 5px; }
+    .tag-projeto[data-cor] { color: color-mix(in srgb, var(--proj) 75%, var(--text)); }
+
     /* ═══ FUNDO DA IDENTIDADE (nov/2026) ═══
        A foto de perfil "expandida": o marinho dela (#272348) cobrindo a tela
        e a cruz vetorial (assets/images/cruz.svg) centralizada e fixa. Vetor,
@@ -911,7 +937,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/easymde@2.18.0/dist/easymde.min.js"></script>
-<script src="../assets/js/notas.js?v=20261005"></script>
+<script src="../assets/js/notas.js?v=20261128e"></script>
 <script src="../assets/js/back-to-top.js?v=20260617"></script>
 
 <script>

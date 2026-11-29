@@ -240,6 +240,13 @@
   function render(data) {
     DOMINIOS = data.dominios || {};
     VOCAB = data.vocabularios || {};
+    /* Finanças desligada (lifeos-config.js, modulos.financas = false): os
+       vocabulários de movimentação saem da tela — continuam no banco. */
+    if (CFG && CFG.modulos && CFG.modulos.financas === false) {
+      Object.keys(DOMINIOS).forEach(function (d) {
+        if (DOMINIOS[d] && DOMINIOS[d].tabela === 'lifeos_movimentacoes') delete DOMINIOS[d];
+      });
+    }
     DELETE_PENDING = null;
 
     var html = Object.keys(DOMINIOS).map(function (d) {
