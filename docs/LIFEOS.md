@@ -1736,6 +1736,19 @@ senão o modelo veria uma lista diferente da que a validação aceita.
 > RPCs (`0002_vocabularios.sql`), o mapa `DOMINIOS` em `lifeos-vocabularios`,
 > a Edge Function do domínio, e o JS que consome a lista.
 
+**Seletores dos modais refeitos quando o vocabulário chega (nov/2026).**
+Os chips de escolha dos modais são montados no `init()`, com o vocabulário
+embutido, antes de `carregarVocab` responder. Até nov/2026 eles nunca eram
+refeitos: valor criado ou renomeado em Tags **não aparecia em modal nenhum**
+(salvar funcionava; só a tela não mostrava). Agora o `carregarVocab` de cada
+página reconstrói os seus: no hub, status/tipo de tarefa, status/tags de
+projeto, status/tags de manifestação e a cor por tipo de nota; em
+`tarefas.js`, status/tipo de tarefa e a cor por tipo; em `notas.js`, tipo de
+nota e a cor por tipo. E o hub, ao abrir **pelo cache**, também lê o
+vocabulário (em paralelo com a hidratação) — antes só lia no ↻ ou sem cache.
+No modo local, `carregarVocab` serve um vocabulário fictício (o embutido +
+valores genéricos) para o teste passar pelo mesmo caminho da produção.
+
 
 ---
 

@@ -60,8 +60,14 @@
     + '/functions/v1/lifeos-vocabularios';
 
   function carregarVocab(pw) {
-    if (IS_LOCAL_DEV) return Promise.resolve();
-    return callFn(VOCAB_FN, { token: pw }).then(function (d) {
+    /* Modo local: vocabulário fictício = o embutido + valores genéricos que
+     só existiriam se criados na tela de Tags. Faz o teste local passar pelo
+     mesmo caminho da produção (seletores refeitos quando o vocabulário
+     chega) — se "Insight"/"Ideia" aparecem no modal, o caminho funciona. */
+    var req = IS_LOCAL_DEV
+      ? Promise.resolve({ vocabularios: { tarefa_tipo: TIPOS_TAREFA.concat(['Revisão']).filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (x) { return { valor: x }; }) } })
+      : callFn(VOCAB_FN, { token: pw });
+    return req.then(function (d) {
       var v = (d && d.vocabularios) || {};
       function lista(dom) { return (v[dom] || []).map(function (x) { return x.valor; }); }
       var st = lista('tarefa_status');
@@ -76,6 +82,14 @@
       }
       var tt = lista('tarefa_tipo');
       if (tt.length) TIPOS_TAREFA = tt;
+      /* Seletores do modal e cor por tipo: montados no init()/no carregamento
+         com o vocabulário embutido e, até nov/2026, nunca refeitos — tipo ou
+         status novo de Tags não aparecia no modal (CLAUDE.md §5). Cliques
+         delegados no contêiner: trocar os botões não perde comportamento. */
+      buildChipOptions('tarefa-status-picker', STATUS_TAREFA);
+      buildChipOptions('tarefa-tipo-picker', TIPOS_TAREFA);
+      TIPO_COR = {};
+      TIPOS_TAREFA.forEach(function (t, i) { TIPO_COR[t] = TIPO_COR_PALETTE[i % TIPO_COR_PALETTE.length]; });
     }).catch(function (e) {
       console.warn('[tarefas] vocabulários indisponíveis — usando o fallback embutido', e);
     });

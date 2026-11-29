@@ -48,12 +48,24 @@
     + '/functions/v1/lifeos-vocabularios';
 
   function carregarVocab(pw) {
-    if (IS_LOCAL_DEV) return Promise.resolve();
-    return callFn(VOCAB_FN, { token: pw }).then(function (d) {
+    /* Modo local: vocabulário fictício = o embutido + valores genéricos que
+     só existiriam se criados na tela de Tags. Faz o teste local passar pelo
+     mesmo caminho da produção (seletores refeitos quando o vocabulário
+     chega) — se "Insight"/"Ideia" aparecem no modal, o caminho funciona. */
+    var req = IS_LOCAL_DEV
+      ? Promise.resolve({ vocabularios: { nota_tipo: TIPOS_NOTA.concat(['Insight', 'Ideia']).filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (x) { return { valor: x }; }) } })
+      : callFn(VOCAB_FN, { token: pw });
+    return req.then(function (d) {
       var v = (d && d.vocabularios) || {};
       function lista(dom) { return (v[dom] || []).map(function (x) { return x.valor; }); }
       var t = lista('nota_tipo');
       if (t.length) TIPOS_NOTA = t;
+      /* Seletor de tipo do modal e cor por tipo: montados no init()/no
+         carregamento com o vocabulário embutido e, até nov/2026, nunca
+         refeitos — tipo novo de Tags não aparecia no modal (CLAUDE.md §5). */
+      buildChipOptions('nota-tipo-picker', TIPOS_NOTA);
+      TIPO_COR = {};
+      TIPOS_NOTA.forEach(function (x, i) { TIPO_COR[x] = TIPO_COR_PALETTE[i % TIPO_COR_PALETTE.length]; });
     }).catch(function (e) {
       console.warn('[notas] vocabulários indisponíveis — usando o fallback embutido', e);
     });

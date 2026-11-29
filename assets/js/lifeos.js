@@ -157,17 +157,29 @@
   var VOCAB_FN = FN_BASE + 'lifeos-vocabularios';
 
   function carregarVocab(pw) {
-    if (IS_LOCAL_DEV) return Promise.resolve();
-    /* fetch inline, como todas as api* deste arquivo — lifeos.js não tem um
-       helper compartilhado de rede. */
-    return fetch(VOCAB_FN, {
-      method: 'POST',
-      headers: { 'apikey': ANON_KEY, 'Authorization': 'Bearer ' + ANON_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: pw }),
-    }).then(function (res) {
-      if (!res.ok) return Promise.reject(new Error('http_' + res.status));
-      return res.json();
-    }).then(function (d) {
+    /* Modo local: vocabulário fictício = o embutido + valores genéricos que
+     só existiriam se criados na tela de Tags. Faz o teste local passar pelo
+     mesmo caminho da produção (seletores refeitos quando o vocabulário
+     chega) — se "Insight"/"Ideia" aparecem no modal, o caminho funciona. */
+    /* sem repetir: no ↻ a lista em memória já contém os extras */
+    function mockLista(l) { return l.filter(function (x, i, a) { return a.indexOf(x) === i; }).map(function (x) { return { valor: x }; }); }
+    var req = IS_LOCAL_DEV
+      ? Promise.resolve({ vocabularios: {
+          projeto_tag: mockLista(TAGS_PROJETO.concat(['Documentação', 'Desenvolvimento'])),
+          tarefa_tipo: mockLista(TIPOS_TAREFA.concat(['Revisão'])),
+          nota_tipo:   mockLista(TIPOS_NOTA.concat(['Insight', 'Ideia'])),
+        } })
+      /* fetch inline, como todas as api* deste arquivo — lifeos.js não tem um
+         helper compartilhado de rede. */
+      : fetch(VOCAB_FN, {
+          method: 'POST',
+          headers: { 'apikey': ANON_KEY, 'Authorization': 'Bearer ' + ANON_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: pw }),
+        }).then(function (res) {
+          if (!res.ok) return Promise.reject(new Error('http_' + res.status));
+          return res.json();
+        });
+    return req.then(function (d) {
       var v = (d && d.vocabularios) || {};
       function lista(dom) {
         return (v[dom] || []).map(function (x) { return x.valor; });
@@ -216,6 +228,19 @@
          de Tags não apareceria nos seletores até um reload. */
       renderEventoTipoPicker();
       renderProjStatusFilter();
+      /* Seletores dos modais: montados no init() com o vocabulário embutido e,
+         até nov/2026, nunca refeitos — valor criado ou renomeado em Tags não
+         aparecia em modal nenhum (CLAUDE.md §5). Os cliques são delegados no
+         contêiner, então trocar os botões não perde comportamento. */
+      buildChipOptions('tarefa-status-picker', TAR_STATUS);
+      buildChipOptions('tarefa-tipo-picker', TIPOS_TAREFA);
+      buildChipOptions('projeto-status-picker', STATUS_PROJETO);
+      buildChipOptions('projeto-tags-picker', TAGS_PROJETO);
+      buildChipOptions('manifestacao-status-picker', STATUS_MANIFESTACAO);
+      buildChipOptions('manifestacao-tags-picker', TAGS_MANIFESTACAO);
+      /* Cor por tipo de nota também era calculada só sobre o embutido. */
+      NOT_TIPO_COR = {};
+      TIPOS_NOTA.forEach(function (t, i) { NOT_TIPO_COR[t] = NOT_TIPO_COR_PALETTE[i % NOT_TIPO_COR_PALETTE.length]; });
     }).catch(function (e) {
       console.warn('[lifeos] vocabulários indisponíveis — usando o fallback embutido', e);
     });
@@ -3613,8 +3638,11 @@
     SESSION_PW = pw;
     if (window.Chart) { Chart.defaults.font.family = FONTE_TEXTO; }
     var cache = readHubCache();
+    /* Com cache, o vocabulário vem em paralelo com a hidratação — antes este
+       caminho nunca o lia, e o hub inteiro ficava no vocabulário embutido até
+       um ↻. carregarVocab nunca rejeita (cai no embutido). */
     var ready = cache
-      ? hydrateFromHubCache(cache).then(function () { writeHubCache(); })
+      ? Promise.all([carregarVocab(pw), hydrateFromHubCache(cache)]).then(function () { writeHubCache(); })
       : fetchAllHub().then(function () { writeHubCache(); });
     return ready.then(function () {
       enterApp();
